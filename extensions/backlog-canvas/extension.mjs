@@ -3,27 +3,27 @@ import { readFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { dirname, isAbsolute, relative, resolve } from "node:path";
 import { CanvasError, createCanvas, joinSession } from "@microsoft/copilot-sdk/extension";
+import { editInput, loadBacklogUi, mountBacklogUi } from "./backlog-ui.mjs";
 import { backlogTasks, findBacklog, parseBacklog, readAdr } from "./backlog.mjs";
 import { liveArtifact, liveSnapshot, makeLiveTool, requestLiveControl } from "./live.mjs";
 import { LiveError, liveScope } from "./live-store.mjs";
-import { editInput, loadPolrEmbed, mountPolr } from "./polr-embed.mjs";
 import { makeProgressTool, readProgress } from "./progress.mjs";
 import { canvasVersion, renderAdrPage, renderLivePanel, renderPage } from "./render.mjs";
 
-async function loadEmbed() {
+async function loadBundledUi() {
     try {
-        return await loadPolrEmbed(new URL("./polr-embed/", import.meta.url));
+        return await loadBacklogUi(new URL("./backlog-ui/", import.meta.url));
     } catch (error) {
-        process.stderr.write(`Polr embed unavailable; using read-only backlog details: ${error.message}\n`);
+        process.stderr.write(`Backlog UI unavailable; using read-only backlog details: ${error.message}\n`);
         return null;
     }
 }
 
-const [stylesheet, clientScript, liveScript, polrEmbed] = await Promise.all([
+const [stylesheet, clientScript, liveScript, backlogUi] = await Promise.all([
     readFile(new URL("./backlog.css", import.meta.url), "utf8"),
     readFile(new URL("./canvas.js", import.meta.url), "utf8"),
     readFile(new URL("./live.js", import.meta.url), "utf8"),
-    loadEmbed(),
+    loadBundledUi(),
 ]);
 const servers = new Map();
 let session;
@@ -66,13 +66,13 @@ function backlogReadFailure({ code, message }) {
     return { status: 422, error: message };
 }
 
-function polrMount(context, backlog, current) {
-    if (!backlog || !polrEmbed) return null;
+function uiMount(context, backlog, current) {
+    if (!backlog || !backlogUi) return null;
     if (current?.path === backlog.path && current.name === backlog.name && current.root === backlog.root) {
         return current;
     }
     const basePath = `${context.route}/${randomBytes(24).toString("hex")}`;
-    return mountPolr(polrEmbed, basePath, backlog, (mount) => !context.selecting && context.view?.mount === mount);
+    return mountBacklogUi(backlogUi, basePath, backlog, (mount) => !context.selecting && context.view?.mount === mount);
 }
 
 function liveMount(context, backlog, previous) {
@@ -85,10 +85,10 @@ function liveMount(context, backlog, previous) {
 function createView(context, backlog, selection, previous) {
     const view = { backlog, selection, status: 200, live: liveMount(context, backlog, previous?.live) };
     try {
-        view.mount = polrMount(context, backlog, previous?.mount);
+        view.mount = uiMount(context, backlog, previous?.mount);
     } catch (error) {
-        if (!(error instanceof polrEmbed.MarkdownBacklogError)) throw error;
-        view.notice = `Polr could not open this backlog: ${error.message}`;
+        if (!(error instanceof backlogUi.MarkdownBacklogError)) throw error;
+        view.notice = `The backlog UI could not open this file: ${error.message}`;
     }
     return view;
 }
@@ -110,45 +110,45 @@ async function loadView(context, selection) {
     return view;
 }
 
-function polrPageUrl(mount, mode) {
+function uiPageUrl(mount, mode) {
     if (!mount) return undefined;
-    if (!polrEmbed.canvasLive) return `${mount.basePath}/`;
+    if (!backlogUi.canvasLive) return `${mount.basePath}/`;
     const params = new URLSearchParams({ canvas: "1" });
-    if (polrEmbed.canvasFullPage) params.set("fullPage", "1");
+    if (backlogUi.canvasFullPage) params.set("fullPage", "1");
     if (mode === "live") params.set("view", "live");
     return `${mount.basePath}/?${params}`;
 }
 
 function openedCanvasUrl({ context, origin }) {
     const { mount, selection } = context.view;
-    if (mount && polrEmbed.canvasFullPage) return new URL(polrPageUrl(mount), origin).href;
+    if (mount && backlogUi.canvasFullPage) return new URL(uiPageUrl(mount), origin).href;
     const entry = new URL(context.route, origin);
     if (selection) entry.searchParams.set("file", selection);
     return entry.href;
 }
 
 function serveFullPage(res, mount, mode) {
-    if (mode === "details") return send(res, 404, "text/plain", "Backlog details moved into Polr.");
-    res.setHeader("Location", polrPageUrl(mount, mode));
+    if (mode === "details") return send(res, 404, "text/plain", "Backlog details moved into the backlog UI.");
+    res.setHeader("Location", uiPageUrl(mount, mode));
     return send(res, 302, "text/plain", "");
 }
 
 async function servePage(res, context, selection, mode) {
-    const currentMount = polrEmbed?.canvasFullPage && context.view?.mount;
+    const currentMount = backlogUi?.canvasFullPage && context.view?.mount;
     if (context.switchingFile || (currentMount && context.selecting)) {
         return send(res, 409, "text/plain", "A backlog file switch is already in progress.");
     }
     if (currentMount) return serveFullPage(res, currentMount, mode);
     const view = await loadView(context, selection);
     if (view !== context.view) return send(res, 409, "text/plain", "The selected backlog changed. Refresh the canvas.");
-    if (view.mount && polrEmbed.canvasFullPage) return serveFullPage(res, view.mount, mode);
+    if (view.mount && backlogUi.canvasFullPage) return serveFullPage(res, view.mount, mode);
     return send(res, view.status, "text/html", renderPage(context.route, {
         backlog: view.backlog,
         selection,
         error: view.error,
-        notice: view.notice ?? (view.backlog && !polrEmbed ? "Polr is unavailable. Showing read-only backlog details." : undefined),
-        polrUrl: polrPageUrl(view.mount, mode),
-        polrLive: Boolean(view.mount && polrEmbed.canvasLive),
+        notice: view.notice ?? (view.backlog && !backlogUi ? "The backlog UI is unavailable. Showing read-only backlog details." : undefined),
+        uiUrl: uiPageUrl(view.mount, mode),
+        uiLive: Boolean(view.mount && backlogUi.canvasLive),
         liveUrl: view.live?.route,
         details: mode === "details",
         live: mode === "live",
@@ -200,11 +200,11 @@ async function serveProgress(res, sessionId, assertSelected = () => {}) {
     return send(res, 200, "application/json", JSON.stringify(report));
 }
 
-async function servePolr(req, res, target, mount) {
+async function serveBacklogUi(req, res, target, mount) {
     if (mount.handle(req, res)) return;
-    if (req.method !== "GET") return send(res, 405, "text/plain", "Unsupported Polr request.");
-    const asset = await polrEmbed.asset(target.pathname.slice(mount.basePath.length + 1));
-    if (!asset) return send(res, 404, "text/plain", "Polr asset not found.");
+    if (req.method !== "GET") return send(res, 405, "text/plain", "Unsupported backlog UI request.");
+    const asset = await backlogUi.asset(target.pathname.slice(mount.basePath.length + 1));
+    if (!asset) return send(res, 404, "text/plain", "Backlog UI asset not found.");
     return send(res, 200, asset.type, asset.body);
 }
 
@@ -272,7 +272,7 @@ async function serveMountPage(req, res, target, origin, context, view, page) {
     try {
         await mountedBacklog(context, view);
         if (page === "progress") return await serveProgress(res, context.sessionId, () => assertCurrentMount(context, view));
-        const progressUrl = polrEmbed.canvasFullPage ? `${view.mount.basePath}/progress` : undefined;
+        const progressUrl = backlogUi.canvasFullPage ? `${view.mount.basePath}/progress` : undefined;
         return send(res, 200, "text/html", renderLivePanel(context.route, view.live.route, progressUrl));
     } catch (error) {
         if (!(error instanceof LiveError)) throw error;
@@ -322,7 +322,7 @@ async function switchFile(req, origin, context, view) {
         if (!next.mount) throw new LiveError(422, next.notice);
         assertCurrentMount(context, view);
         context.view = next;
-        return { url: polrPageUrl(next.mount) };
+        return { url: uiPageUrl(next.mount) };
     } finally {
         context.switchingFile = false;
     }
@@ -413,15 +413,15 @@ async function serveRequest(req, res, authority, context) {
     const mount = view?.mount;
     if (mount && target.pathname.startsWith(`${mount.basePath}/`)) {
         const page = target.pathname.slice(mount.basePath.length + 1);
-        if ((page === "live-panel" && polrEmbed.canvasLive) || (page === "progress" && polrEmbed.canvasFullPage)) {
+        if ((page === "live-panel" && backlogUi.canvasLive) || (page === "progress" && backlogUi.canvasFullPage)) {
             return serveMountPage(req, res, target, origin, context, view, page);
         }
-        if (polrEmbed.canvasFullPage && (page === "file" || page.startsWith("adr/"))) {
+        if (backlogUi.canvasFullPage && (page === "file" || page.startsWith("adr/"))) {
             return serveMountData(req, res, target, origin, context, view, page);
         }
-        return servePolr(req, res, target, mount);
+        return serveBacklogUi(req, res, target, mount);
     }
-    if (polrEmbed?.canvasFullPage && target.pathname.startsWith(`${route}/`) &&
+    if (backlogUi?.canvasFullPage && target.pathname.startsWith(`${route}/`) &&
         /^[^/]+\/(?:file|adr\/[^/]+)$/.test(target.pathname.slice(route.length + 1))) {
         return sendJson(res, 404, { error: "This backlog mount is no longer available." });
     }
@@ -434,7 +434,7 @@ async function serveRequest(req, res, authority, context) {
     }
     if (req.method !== "GET") {
         res.setHeader("Allow", "GET");
-        return send(res, 405, "text/plain", "Use a named edit on the selected Polr backlog.");
+        return send(res, 405, "text/plain", "Use a named edit on the selected backlog.");
     }
     const selection = target.searchParams.get("file") ?? "";
     const mode = target.searchParams.get("view");
@@ -495,7 +495,7 @@ async function openCanvas(ctx) {
     if (!context.view || context.selecting || context.switchingFile) {
         throw new CanvasError("backlog_stale", "The selected backlog is changing. Reopen the canvas.");
     }
-    if (existing && polrEmbed?.canvasFullPage) {
+    if (existing && backlogUi?.canvasFullPage) {
         const view = await loadView(context, context.view.selection);
         if (context.selecting || view !== context.view) {
             throw new CanvasError("backlog_stale", "The selected backlog is changing. Reopen the canvas.");
@@ -528,7 +528,7 @@ async function withBacklog(ctx, run) {
     try {
         return { file: mount.name, ...run(mount) };
     } catch (error) {
-        if (!(error instanceof polrEmbed.MarkdownBacklogError)) throw error;
+        if (!(error instanceof backlogUi.MarkdownBacklogError)) throw error;
         throw new CanvasError(error.status === 409 ? "backlog_stale" : "backlog_edit_failed", error.message);
     }
 }
@@ -538,7 +538,7 @@ session = await joinSession({
     canvases: { definitions: [createCanvas({
         id: "backlog-canvas",
         displayName: "Backlog",
-        description: "Open the current project's Markdown backlog and Live task reports, with named Polr edits when available.",
+        description: "Open the current project's Markdown backlog and Live task reports, with named edits when available.",
         inputSchema: {
             type: "object",
             properties: { file: { type: "string", minLength: 1, description: "Workspace-relative Markdown file; omit to auto-detect." } },

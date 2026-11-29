@@ -9,8 +9,8 @@ decision-makers: Daniel Dror
 ## Context and Problem Statement
 
 Backlog currently shows the selected Markdown and a single session progress
-line. The optional Polr adapter can edit that file, but the public package
-cannot depend on it. Live needs task-level progress, cooperative controls, and
+line. The Markdown adapter can edit that file, but Live also needs to work
+in the read-only fallback. Live needs task-level progress, cooperative controls, and
 completion evidence without taking ownership of the session or the document.
 
 ## Decision Drivers
@@ -48,15 +48,15 @@ Completion records a separate handoff. The tool checks the current Quality
 gate, optional Work protocol, and optional Response format for accompanying
 evidence or values, tells the agent what's missing, and keeps accepted reports
 reachable in Live for full-page builds and in Backlog details for the fallback.
-It does not verify claims independently or write Markdown; the optional Polr
-edits still use their own file revision.
+It does not verify claims independently or write Markdown; edits through the
+backlog UI still use their own file revision.
 
-When the mounted Polr Markdown build advertises
-`<meta name="polr-canvas-live" content="1">`, Polr owns the single
+When the mounted backlog UI build advertises
+`<meta name="polr-canvas-live" content="1">`, it owns the single
 List / Board / Docs / Live tab bar. If it also advertises
 `<meta name="polr-canvas-full-page" content="1">`, the provider returns the
-current Polr render URL from `canvas.open` with `?canvas=1&fullPage=1`. The
-app admits the Polr document as the canvas without a launch page or redirect.
+current backlog UI render URL from `canvas.open` with `?canvas=1&fullPage=1`.
+The app opens that document without a launch page or redirect.
 The existing entry route still handles fallback pages and Live deep links
 (`view=live`). When the provider handles a reopen of a resident
 canvas, it uses the current selection, not the original open input. The open
@@ -65,14 +65,14 @@ change without asking the provider for a fresh one, the old mount fails closed
 rather than forwarding to the new file.
 
 The full-page build opens **Change file** and **View Markdown** from its
-filename menu instead of opening a separate Backlog details page. Polr reads
+filename menu instead of opening a separate Backlog details page. It reads
 `./file` for the selected and auto-detected paths and posts `{"file":"docs/backlog.md"}`
 to select a file (or `{"file":""}` for auto-detection). The provider prepares
 a new mount before replacing the old one; rejected or concurrent selections
 do not revoke the current file. A successful response supplies the new URL
 and revokes the old mount and its Live routes.
 
-Polr shows source, notes, and dependencies from its own Markdown snapshot.
+The backlog UI shows source, notes, and dependencies from its Markdown snapshot.
 It reads only linked decision records from `./adr/<encoded-destination>`;
 the provider reuses the same workspace containment checks as the fallback.
 The file and ADR routes require a loopback request and
@@ -81,23 +81,23 @@ The themed `./live-panel` shows session progress and a collapsed Completed
 section along with active reports. These changes apply together to the
 unreleased full-page build; the two existing markers are unchanged.
 
-A build with just the Live marker keeps its Polr iframe and four tabs. An
+A build with just the Live marker keeps its embedded UI and four tabs. An
 unmarked or absent build keeps the standalone Backlog / Live navigation.
 
 ### Before and After
 
 Use block diagrams because the change moves file navigation and reports
-between the full-page Polr view and the Backlog provider.
+between the full-page backlog UI and the Backlog provider.
 
 #### Before
 
 ```mermaid
 flowchart LR
     Agent[Agent] -->|Progress and reports| Provider[Backlog provider]
-    UI[Backlog canvas] --> Polr[Full-page Polr]
-    Polr -->|Filename link| Details[Separate Backlog details page]
+    UI[Backlog canvas] --> BacklogUi[Full-page backlog UI]
+    BacklogUi -->|Filename link| Details[Separate Backlog details page]
     Details -->|Change file, source, ADRs, completed reports| Provider
-    Polr -->|Markdown edits and active Live reports| Provider
+    BacklogUi -->|Markdown edits and active Live reports| Provider
     Provider --> File[Selected workspace Markdown]
     Provider --> State[Local reports and progress]
 ```
@@ -107,19 +107,19 @@ flowchart LR
 ```mermaid
 flowchart LR
     Agent[Agent] -->|Progress and reports| Provider[Backlog provider]
-    UI[Backlog canvas] --> Polr[Full-page Polr]
-    Polr -->|Filename menu and task ADR links| Provider
-    Polr -->|Markdown snapshot and edits| Provider
-    Polr -->|Live, including progress and completed reports| Provider
+    UI[Backlog canvas] --> BacklogUi[Full-page backlog UI]
+    BacklogUi -->|Filename menu and task ADR links| Provider
+    BacklogUi -->|Markdown snapshot and edits| Provider
+    BacklogUi -->|Live, including progress and completed reports| Provider
     Provider --> File[Selected workspace Markdown]
     Provider --> State[Local reports and progress]
 ```
 
 ### Consequences
 
-* Good, because Live works without Polr, outbound requests, or any changes to backlog syntax.
+* Good, because Live works with or without the bundled UI and needs no outbound requests or syntax changes.
 * Good, because reports and diffs are scoped, and only the owner can acknowledge controls.
-* Good, because compatible builds fill the canvas without a second header or scroll container around Polr.
+* Good, because compatible builds fill the canvas without a second header or scroll container.
 * Bad, because separate worktrees do not share Live state, and an idle or disconnected agent must return to a checkpoint to resume.
 
 ### Confirmation
@@ -128,8 +128,8 @@ In disposable workspaces, drive the tool and the same-origin browser endpoints.
 Check separation of sessions and files, pending and stale controls, rejection
 of incomplete completion evidence, and preservation of the accepted report and
 original Markdown. Exercise the existing progress call and both the default
-read-only view and optional Polr mount. Verify that the two markers are
-required, the URL returned by `canvas.open` serves Polr without a redirect,
+read-only view and the bundled UI. Verify that the two markers are
+required, the URL returned by `canvas.open` serves the backlog UI without a redirect,
 and only a successful file selection revokes the previous mount. Check
 linked-only ADR reads, the removed details route, and the Live completion
 and progress sections.
@@ -149,4 +149,4 @@ and progress sections.
 ## More Information
 
 The [packaging boundary](2026-11-28-package-polr-markdown-canvas.md) still governs
-what can ship. Live does not import any private Polr files.
+what can ship. No private source checkout is required to run Live.

@@ -48,11 +48,12 @@ no re-install after a `git pull`.
 ## Canvas extensions
 
 [Backlog](extensions/backlog-canvas/README.md) opens a workspace Markdown backlog
-and shows Live task reports in the Copilot app. A compatible Polr build keeps
-file selection, Markdown, and ADRs inside Polr, with progress and completed
-reports in Live. Live also works without Polr; the editable build is
-[held pending release review](docs/backlog-canvas-import.md).
-`install.sh` does not install or replace canvas extensions.
+in List, Board, Docs, and Live views. It ships the backlog UI and local
+Markdown adapter; no separate service or checkout is needed. `install.sh`
+does not install or replace canvas extensions.
+
+The backlog UI is MIT licensed; bundled dependencies retain their
+[third-party licenses](extensions/backlog-canvas/backlog-ui/THIRD_PARTY_NOTICES.txt).
 
 ## Skills
 

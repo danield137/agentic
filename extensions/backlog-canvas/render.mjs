@@ -158,7 +158,7 @@ function renderDocument(route, title, body, {
     ${liveScript ? `<script defer src="${route}/live.js"></script>` : ""}
 </head>
 <body>
-<main${pane ? ' class="live-pane"' : embedded ? ' class="polr-shell"' : ""}>
+<main${pane ? ' class="live-pane"' : embedded ? ' class="backlog-ui-shell"' : ""}>
     ${body}
     ${pane ? "" : `<footer>Backlog Canvas ${canvasVersion}</footer>`}
 </main>
@@ -216,15 +216,15 @@ export function renderLivePanel(route, liveUrl, progressUrl) {
 }
 
 export function renderPage(route, {
-    backlog, error, notice, selection = "", polrUrl, polrLive = false,
+    backlog, error, notice, selection = "", uiUrl, uiLive = false,
     liveUrl, details = false, live = false,
 }) {
     const doc = backlog && parseBacklog(backlog.source);
-    const embedded = Boolean(polrUrl && !details && (!live || polrLive));
+    const embedded = Boolean(uiUrl && !details && (!live || uiLive));
     const standaloneLive = live && !embedded;
     const completions = !embedded && renderLive(liveUrl, selectedUrl(route, selection, true), standaloneLive);
     const body = standaloneLive ? completions
-        : embedded ? `<iframe class="polr-frame" title="Polr backlog workspace" src="${escape(polrUrl)}"></iframe>`
+        : embedded ? `<iframe class="backlog-ui-frame" title="Backlog workspace" src="${escape(uiUrl)}"></iframe>`
         : doc ? renderBacklog(doc, backlog.source, route, selection, details)
         : error ? `<p class="notice" role="alert">${escape(error)}</p>`
         : '<div class="notice"><h2>No backlog found</h2><p>Use Change file to choose a project Markdown file. By default, the canvas looks for <code>backlog.md</code> in the project root or <code>docs/</code>.</p></div>';
@@ -232,10 +232,10 @@ export function renderPage(route, {
     const sourceLink = backlog
         ? `<a href="${sourceUrl}" title="View Markdown source" aria-label="View source: ${escape(backlog.name)}"><code>${escape(backlog.name)}</code></a> <span class="separation">&middot;</span> `
         : "";
-    const viewLink = polrUrl && !standaloneLive
-        ? `<a class="refresh" href="${selectedUrl(route, selection, embedded)}">${embedded ? "Backlog details" : "Open Polr"}</a>`
+    const viewLink = uiUrl && !standaloneLive
+        ? `<a class="refresh" href="${selectedUrl(route, selection, embedded)}">${embedded ? "Backlog details" : "Open backlog UI"}</a>`
         : "";
-    const tabs = polrLive ? "" : `<nav class="backlog-tabs" aria-label="Backlog views">
+    const tabs = uiLive ? "" : `<nav class="backlog-tabs" aria-label="Backlog views">
         <a href="${selectedUrl(route, selection, details)}"${live ? "" : ' aria-current="page"'}>Backlog</a>
         <a href="${selectedUrl(route, selection, false, true)}"${live ? ' aria-current="page"' : ""}>Live</a>
     </nav>`;
@@ -244,7 +244,7 @@ export function renderPage(route, {
         <p class="kicker">PROJECT BACKLOG</p>
         <h1>${inline(doc?.title ?? "Backlog")}</h1>
         <div class="toolbar">
-            <span>${sourceLink}${embedded ? "Polr" : standaloneLive ? "Live" : "Read-only"}</span>
+            <span>${sourceLink}${embedded ? "Backlog" : standaloneLive ? "Live" : "Read-only"}</span>
             <div class="toolbar-actions">
                 ${viewLink}
                 <a class="refresh" href="${selectedUrl(route, selection, details, live)}">Refresh</a>

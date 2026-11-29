@@ -37,14 +37,14 @@ async function indexAssets(directory, assets = new Map(), prefix = "") {
     return assets;
 }
 
-export async function loadPolrEmbed(bundle) {
+export async function loadBacklogUi(bundle) {
     const assets = await indexAssets(fileURLToPath(new URL("web/", bundle)));
     const index = assets.get("index.html");
-    if (!index) throw new Error("The Polr embed is missing index.html.");
+    if (!index) throw new Error("The backlog UI is missing index.html.");
     const capabilities = canvasCapabilities(await readFile(index.path, "utf8"));
     const backend = await import(new URL("markdown-backlog.mjs", bundle).href);
     for (const name of ["createMarkdownBacklog", "createMarkdownHandler", "MarkdownBacklogError"]) {
-        if (typeof backend[name] !== "function") throw new Error(`The Polr embed is missing ${name}.`);
+        if (typeof backend[name] !== "function") throw new Error(`The backlog UI is missing ${name}.`);
     }
     return {
         ...backend,
@@ -67,10 +67,10 @@ function assertLocation(file, StaleError) {
     if (!unchanged) throw new StaleError(409, "The selected file moved. Select it again before editing.");
 }
 
-export function mountPolr(embed, basePath, file, isCurrent) {
-    const { MarkdownBacklogError } = embed;
+export function mountBacklogUi(ui, basePath, file, isCurrent) {
+    const { MarkdownBacklogError } = ui;
     assertLocation(file, MarkdownBacklogError);
-    const backlog = embed.createMarkdownBacklog(file.path);
+    const backlog = ui.createMarkdownBacklog(file.path);
     backlog.read();
     const mount = { basePath, name: file.name, path: file.path, root: file.root };
     function assertSelected() {
@@ -88,7 +88,7 @@ export function mountPolr(embed, basePath, file, isCurrent) {
         },
     };
     return Object.assign(mount, guarded, {
-        handle: embed.createMarkdownHandler(guarded, { basePath }),
+        handle: ui.createMarkdownHandler(guarded, { basePath }),
     });
 }
 

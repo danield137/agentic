@@ -1,13 +1,12 @@
 # Report work to Backlog Live
 
 Live shows actual agent reports for a selected local Markdown backlog. Use
-stable task IDs from that file. No Polr build, credentials, or Markdown
-changes are needed.
+stable task IDs from that file. No separate setup, credentials, or
+Markdown changes are needed.
 
-With a compatible optional Polr build, open **Live** alongside **List**,
-**Board**, and **Docs**. Without that build, use the Backlog canvas's own
-**Live** tab. In full-page Polr, Live shows posted session progress and keeps
-handoffs under **Completed**, collapsed by default. Other builds keep
+Open **Live** alongside **List**, **Board**, and **Docs**. Live shows posted
+session progress and keeps handoffs under **Completed**, collapsed by default.
+If the canvas falls back to the read-only view, use its **Live** tab and find
 completed handoffs in **Backlog details**.
 
 ## Agent calls

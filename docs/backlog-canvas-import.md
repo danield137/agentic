@@ -1,32 +1,32 @@
-# Backlog canvas: import and release review
+# Update the backlog UI
 
 The [packaging decision](adr/backlog-canvas/2026-11-28-package-polr-markdown-canvas.md)
-keeps the existing provider and lets it run the real Polr Markdown UI without the
-rest of Polr. This candidate contains the provider and an independent
-[Live view](backlog-canvas-live.md). It contains **no generated Polr files**.
+ships the backlog UI and its Node adapter in
+[`backlog-ui/`](../extensions/backlog-canvas/backlog-ui/). Build
+`20261129_0603` comes from Polr's Markdown mode. A folder install uses these
+files directly; no checkout, dependency install, or backend is needed at runtime.
 
 ## Release requirements
 
-Before distributing a Polr bundle, verify permission for its code and artwork
-and include the required third-party notices. The license in `agentic` does not
-grant rights to upstream material. Keep the audit and exact build fingerprints
-private until the build is cleared.
+Use only a build cleared for distribution and include the
+[third-party notices](../extensions/backlog-canvas/backlog-ui/THIRD_PARTY_NOTICES.txt)
+for its exact dependencies. Original work in the bundle is
+[MIT licensed](../extensions/backlog-canvas/LICENSE). Keep internal audit
+artifacts and local source paths out of the repo.
 
-Allowlist only the entry HTML, its required runtime assets (including lazy
-chunks), and the Markdown Node adapter. Never copy a whole output folder or
-personal installation. Exclude source maps, local build metadata, environment
-files, source history, import data, databases, logs, and user or session state.
+Allowlist six runtime files: the entry HTML, two JavaScript chunks, two
+stylesheets, and the Node Markdown adapter. The app icon is omitted because
+full-page canvas mode does not display it. Never copy a whole output folder
+or personal installation. Exclude source maps, local build metadata,
+environment files, source history, import data, databases, logs, and user or
+session state.
 
-For a full-page desktop trial, use a compatible Polr build in an isolated
-extension copy. Its `polr-embed/web/index.html` must declare both
+The full-page build's `backlog-ui/web/index.html` must declare both
 `<meta name="polr-canvas-live" content="1">` and
-`<meta name="polr-canvas-full-page" content="1">`. Use a matching build with
-the filename menu and a Markdown snapshot that includes `source`; earlier
-full-page builds linked to the removed `./backlog-details` page. Open the
-**Backlog** canvas itself for the trial; the provider returns Polr directly.
-A new build needs its own review before distribution.
+`<meta name="polr-canvas-full-page" content="1">`. Keep the filename menu
+and a Markdown snapshot that includes `source` in sync with the provider.
 
-| Route under the current Polr mount | Contract |
+| Route under the current backlog UI mount | Contract |
 | --- | --- |
 | `GET ./file` | Selected path, whether explicit, auto-detected path or `null`, and canvas version. |
 | `POST ./file` | Select `{"file":"docs/backlog.md"}`, or `{"file":""}` for auto-detection. Returns `{"url":"..."}` and revokes the old mount only on success. |
@@ -38,50 +38,55 @@ requires same-origin JSON. Use `referrerPolicy: "same-origin"` for the POST.
 See the [Live decision](adr/backlog-canvas/2026-11-28-live-reporting-boundaries.md)
 for the boundary and fallback behavior.
 
-## Import a cleared build
+## Replace the bundle
 
-1. Use the already built outputs from an authorized Polr worktree. For a new
-   build, `make build-markdown` in an authorized Polr checkout runs both Vite
-   build modes; it is a maintainer step, not an install or runtime step.
-2. Resolve local asset references from the entry HTML and chunks, check rights
-   and notices, and scan the exact files locally. Print paths, rule names, and
-   counts, not suspected values. Distinguish providers, docs, and example URLs
-   from deployed endpoints. Record the approved files and hashes in a private
-   SHA-256 manifest.
-3. Use a clean `agentic` worktree. After approval, set `POLR_WEB` and
-   `APPROVED_SHA256SUMS` to absolute paths to the reviewed build and its
-   `shasum -a 256` manifest. Fill in `inputs` with the exact approved paths in
-   manifest order, then run this in Bash from the `agentic` root.
+1. In an authorized upstream worktree, run `make build-markdown` to build both
+   outputs. Resolve the entry HTML and chunk references, check code and
+   artwork rights, collect the exact notices, and scan for private endpoints,
+   paths, and secrets. Keep scan output redacted.
+2. Record only the approved paths and hashes in a private `shasum -a 256`
+   manifest relative to the upstream root. From a clean `agentic` worktree,
+   set `UI_BUILD_ROOT`, `APPROVED_SHA256SUMS`, and `UI_NOTICES` to the reviewed
+   worktree, manifest, and notices. Set `STAGING_BUNDLE` to a new directory
+   outside the repo. Keep only the six runtime files in the manifest. Update
+   the hashed filenames below for a new build, keep them in manifest order,
+   then run this in Bash from the `agentic` root:
 
 ```bash
 (
     set -euo pipefail
     inputs=(
-        dist-markdown/index.html
-        # Add each approved runtime asset path here, without globs.
-        dist-markdown-host/markdown-backlog.mjs
+        apps/web/dist-markdown/index.html
+        apps/web/dist-markdown/assets/ContextMap-B4E01lpI.js
+        apps/web/dist-markdown/assets/ContextMap-BnuhLJ6X.css
+        apps/web/dist-markdown/assets/index-DPtlCGpx.css
+        apps/web/dist-markdown/assets/index-Dt3pFV-t.js
+        apps/web/dist-markdown-host/markdown-backlog.mjs
     )
-    (cd "$POLR_WEB" && shasum -a 256 "${inputs[@]}") |
+    (cd "$UI_BUILD_ROOT" && shasum -a 256 "${inputs[@]}") |
         diff -q "$APPROVED_SHA256SUMS" -
 
-    bundle=extensions/backlog-canvas/polr-embed
-    mkdir "$bundle"
-    for input in "${inputs[@]}"; do
-        case "$input" in
-            dist-markdown/*) dest="$bundle/web/${input#dist-markdown/}" ;;
-            dist-markdown-host/markdown-backlog.mjs) dest="$bundle/markdown-backlog.mjs" ;;
-        esac
-        mkdir -p "$(dirname "$dest")"
-        cp "$POLR_WEB/$input" "$dest"
-    done
+    mkdir "$STAGING_BUNDLE"
+    (
+        for input in "${inputs[@]}"; do
+            case "$input" in
+                apps/web/dist-markdown/*) dest="$STAGING_BUNDLE/web/${input#apps/web/dist-markdown/}" ;;
+                apps/web/dist-markdown-host/markdown-backlog.mjs) dest="$STAGING_BUNDLE/markdown-backlog.mjs" ;;
+                *) printf 'Unexpected input: %s\n' "$input" >&2; exit 1 ;;
+            esac
+            mkdir -p "$(dirname "$dest")"
+            cp "$UI_BUILD_ROOT/$input" "$dest"
+            digest=$(shasum -a 256 < "$dest")
+            printf '%s  %s\n' "${digest%% *}" "$input"
+        done
+    ) | diff -q "$APPROVED_SHA256SUMS" -
+    cp "$UI_NOTICES" "$STAGING_BUNDLE/THIRD_PARTY_NOTICES.txt"
 )
 ```
 
-Keep the approved notices alongside the runtime in `extensions/backlog-canvas`
-so they travel with a folder install. Recheck the finished tree. In an isolated
-install, use a disposable Markdown file to verify Board/List/Docs, one named
-edit, stale rejection, and progress. For a full-page build, verify that Polr
-fills the canvas, the filename menu switches or shows the file without leaving
-Polr, and Live shows progress and completed reports. Verify the app's
-repo-folder installer accepts all the files at the release ref before
-announcing that URL.
+3. Move the old `extensions/backlog-canvas/backlog-ui` out of the worktree and
+   put the verified staging directory in its place. Do not mix in old hashed
+   chunks. Update the build ID above and recheck all changed paths.
+4. Run `node --test tests/backlog-canvas.test.mjs`. In an isolated canvas with
+   a disposable file, check **List**, **Board**, **Docs**, **Live**, and the
+   filename menu. Verify the repo-folder installer at the release ref.
