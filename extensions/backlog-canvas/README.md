@@ -10,7 +10,8 @@ The original Markdown needs no import or migration.
 From a local project session, ask Copilot to **open Backlog for
 `docs/backlog.md`**. Omit the path to use the project's default backlog. Use
 the filename menu to **Change file** or **View Markdown**. Open linked local
-ADRs and dependencies from their tasks.
+ADRs and dependencies from their tasks. In `ADR:` link destinations,
+percent-encode parentheses and angle brackets (e.g. `docs/adr/a%28b%29.md`).
 
 Open **Live** to see explicitly reported work on that file. A row shows its
 latest step, timestamp, and up to five updates. **Pause work** or **Resume
@@ -45,9 +46,9 @@ The canvas needs no separate service, checkout, database, or credentials.
 If the backlog UI cannot open a file, the canvas offers read-only **Backlog
 details** instead.
 
-`backlog-ui/` ships six runtime files: the entry HTML, two JavaScript chunks,
-two stylesheets, and the Node Markdown adapter. The app icon is omitted
-because it is not shown in full-page canvas mode.
+`backlog-ui/` ships the entry HTML, its runtime chunks and stylesheets, and
+the Node Markdown adapter. The app icon is omitted because it is not shown
+in full-page canvas mode.
 
 ## License
 

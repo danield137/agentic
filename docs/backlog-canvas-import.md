@@ -3,7 +3,7 @@
 The [packaging decision](adr/backlog-canvas/2026-11-28-package-polr-markdown-canvas.md)
 ships the backlog UI and its Node adapter in
 [`backlog-ui/`](../extensions/backlog-canvas/backlog-ui/). Build
-`20261129_0603` comes from Polr's Markdown mode. A folder install uses these
+`20261129_0840` comes from Polr's Markdown mode. A folder install uses these
 files directly; no checkout, dependency install, or backend is needed at runtime.
 
 ## Release requirements
@@ -14,12 +14,15 @@ for its exact dependencies. Original work in the bundle is
 [MIT licensed](../extensions/backlog-canvas/LICENSE). Keep internal audit
 artifacts and local source paths out of the repo.
 
-Allowlist six runtime files: the entry HTML, two JavaScript chunks, two
-stylesheets, and the Node Markdown adapter. The app icon is omitted because
-full-page canvas mode does not display it. Never copy a whole output folder
-or personal installation. Exclude source maps, local build metadata,
-environment files, source history, import data, databases, logs, and user or
-session state.
+The Copilot app's repo-folder installer has a **1,000,000-byte per-file
+limit**. Keep every extension file below that limit and target at most
+900,000 bytes per build asset to leave room for growth.
+
+Use the reviewed manifest to allowlist the entry HTML, its runtime chunks
+and stylesheets, and the Node Markdown adapter. Omit the app icon, which is
+not shown in full-page canvas mode. Never copy a whole output folder or
+personal installation. Exclude source maps, local build metadata, environment
+files, source history, import data, databases, logs, and user or session state.
 
 The full-page build's `backlog-ui/web/index.html` must declare both
 `<meta name="polr-canvas-live" content="1">` and
@@ -48,21 +51,26 @@ for the boundary and fallback behavior.
    manifest relative to the upstream root. From a clean `agentic` worktree,
    set `UI_BUILD_ROOT`, `APPROVED_SHA256SUMS`, and `UI_NOTICES` to the reviewed
    worktree, manifest, and notices. Set `STAGING_BUNDLE` to a new directory
-   outside the repo. Keep only the six runtime files in the manifest. Update
-   the hashed filenames below for a new build, keep them in manifest order,
-   then run this in Bash from the `agentic` root:
+   outside the repo. The script reads the exact file list from the manifest.
+   Run it in Bash from the `agentic` root:
 
 ```bash
 (
     set -euo pipefail
-    inputs=(
-        apps/web/dist-markdown/index.html
-        apps/web/dist-markdown/assets/ContextMap-B4E01lpI.js
-        apps/web/dist-markdown/assets/ContextMap-BnuhLJ6X.css
-        apps/web/dist-markdown/assets/index-DPtlCGpx.css
-        apps/web/dist-markdown/assets/index-Dt3pFV-t.js
-        apps/web/dist-markdown-host/markdown-backlog.mjs
-    )
+    test -s "$APPROVED_SHA256SUMS"
+    runtime='^apps/web/(dist-markdown/(index\.html|assets/[A-Za-z0-9_.-]+\.(js|css))|dist-markdown-host/markdown-backlog\.mjs)$'
+    inputs=()
+    while read -r digest input; do
+        if [[ ! $digest =~ ^[0-9a-f]{64}$ || ! $input =~ $runtime ]]; then
+            printf 'Unexpected entry in the runtime manifest.\n' >&2
+            exit 1
+        fi
+        if [ "$(wc -c < "$UI_BUILD_ROOT/$input")" -ge 1000000 ]; then
+            printf 'File is too large to install: %s\n' "$input" >&2
+            exit 1
+        fi
+        inputs+=("$input")
+    done < "$APPROVED_SHA256SUMS"
     (cd "$UI_BUILD_ROOT" && shasum -a 256 "${inputs[@]}") |
         diff -q "$APPROVED_SHA256SUMS" -
 
@@ -80,6 +88,8 @@ for the boundary and fallback behavior.
             printf '%s  %s\n' "${digest%% *}" "$input"
         done
     ) | diff -q "$APPROVED_SHA256SUMS" -
+    test -f "$STAGING_BUNDLE/web/index.html"
+    test -f "$STAGING_BUNDLE/markdown-backlog.mjs"
     cp "$UI_NOTICES" "$STAGING_BUNDLE/THIRD_PARTY_NOTICES.txt"
 )
 ```
@@ -87,6 +97,7 @@ for the boundary and fallback behavior.
 3. Move the old `extensions/backlog-canvas/backlog-ui` out of the worktree and
    put the verified staging directory in its place. Do not mix in old hashed
    chunks. Update the build ID above and recheck all changed paths.
-4. Run `node --test tests/backlog-canvas.test.mjs`. In an isolated canvas with
-   a disposable file, check **List**, **Board**, **Docs**, **Live**, and the
-   filename menu. Verify the repo-folder installer at the release ref.
+4. Run `node --test tests/backlog-canvas.test.mjs`, including the size check
+   for the entire extension folder. In an isolated canvas with a disposable
+   file, check **List**, **Board**, **Docs**, **Live**, and the filename menu.
+   Verify the repo-folder installer at the release ref.

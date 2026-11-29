@@ -1,5 +1,5 @@
 Backlog UI – third-party notices
-Build: 20261129_0603
+Build: 20261129_0840
 
 Third-party code and styles are bundled/compiled; no upstream dependency source patches were applied.
 Scope: 173 code/asset-bearing installed package instances and 9 supplemental attributions.

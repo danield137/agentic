@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { copyFile, mkdir, mkdtemp, readdir, readFile, rm, symlink, writeFile } from "node:fs/promises";
+import { copyFile, mkdir, mkdtemp, readdir, readFile, rm, stat, symlink, writeFile } from "node:fs/promises";
 import { registerHooks } from "node:module";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, relative } from "node:path";
 import { test } from "node:test";
-import { pathToFileURL } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 const source = `# Release backlog
 
@@ -597,6 +597,19 @@ test("an older UI mount keeps its existing URL and standalone Live view", async 
     await status(fetch(new URL("live-panel", frame)), 404);
     await status(fetch(new URL("backlog-details", frame)), 404);
     await status(fetch(new URL("file", frame), { headers: canvasHeaders }), 404);
+});
+
+test("every canvas file is below the repo-folder install size limit", async () => {
+    const root = fileURLToPath(new URL(".", shippedEntry));
+    const entries = await readdir(root, { recursive: true, withFileTypes: true });
+    const oversized = [];
+    for (const entry of entries) {
+        if (!entry.isFile()) continue;
+        const path = join(entry.parentPath, entry.name);
+        const { size } = await stat(path);
+        if (size >= 1_000_000) oversized.push(`${relative(root, path)} (${size} bytes)`);
+    }
+    assert.deepEqual(oversized.sort(), [], "Repo-folder install requires files smaller than 1,000,000 bytes.");
 });
 
 test("the shipped backlog UI opens full-page with Live and the real Markdown adapter", async (t) => {
