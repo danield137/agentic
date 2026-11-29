@@ -1,16 +1,18 @@
 # agentic
 
-Personal GitHub Copilot CLI customizations — instructions and skills — shared across every machine.
+Personal GitHub Copilot customizations: instructions, skills, and canvas extensions.
 
 ## Layout
 
-Each top-level directory mirrors a directory of the same name inside the Copilot
-CLI home directory (`~/.copilot`, or `$COPILOT_HOME` if set).
+Instructions and skills mirror directories inside the Copilot CLI home
+(`~/.copilot`, or `$COPILOT_HOME` if set). Canvas extensions use a separate
+per-user install.
 
 ```
 instructions/              *.instructions.md   always-on personal guidance
 skills/                    <name>/SKILL.md     on-demand specialized capabilities
-install.sh                                     symlinks everything into ~/.copilot
+extensions/                <name>/             repo-folder canvas packages
+install.sh                                     symlinks supported customizations
 install_instructions.sh                        symlinks only instructions/
 ```
 
@@ -42,6 +44,15 @@ no re-install after a `git pull`.
 > The repo is deliberately cloned **outside** `~/.copilot`. That directory also
 > holds credentials (`config.json`), logs, and session databases, which must
 > never be committed.
+
+## Canvas extensions
+
+[Backlog](extensions/backlog-canvas/README.md) opens a workspace Markdown backlog
+and shows Live task reports in the Copilot app. A compatible Polr build keeps
+file selection, Markdown, and ADRs inside Polr, with progress and completed
+reports in Live. Live also works without Polr; the editable build is
+[held pending release review](docs/backlog-canvas-import.md).
+`install.sh` does not install or replace canvas extensions.
 
 ## Skills
 

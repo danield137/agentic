@@ -1,0 +1,599 @@
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { copyFile, mkdir, mkdtemp, readdir, readFile, rm, symlink, writeFile } from "node:fs/promises";
+import { registerHooks } from "node:module";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { test } from "node:test";
+import { pathToFileURL } from "node:url";
+
+const source = `# Release backlog
+
+## Quality gate
+Use **BRCGBC**: **Benchmark -> Red test -> Change/Fix -> Green test -> Benchmark -> Conformance**.
+
+## Work protocol
+1. Find an existing retry helper.
+2. Record the test and workload.
+
+## Response format
+**Files changed:** Paths and diff.
+**Benchmark results:** Before and after.
+- Deployment note (optional): mention any infrastructure change.
+
+---
+
+* (current) [ ] **M1:** Deploy
+  * [ ] **DEPLOY031:** Verify retries
+    * Note: Keep tests on the same input.
+`;
+const checkpoint = { kind: "checkpoint", taskId: "DEPLOY031" };
+const update = { kind: "update", taskId: "DEPLOY031", stage: "validating", step: "Running the regression test." };
+const headers = { "X-Backlog-Live": "1" };
+const canvasHeaders = { "X-Backlog-Canvas": "1" };
+const liveMarker = '<meta name="polr-canvas-live" content="1">';
+const fullPageMarker = '<meta name="polr-canvas-full-page" content="1">';
+const mountedBacklog = "# Full-page trial\n\n* (current) [ ] **M1:** Deploy\n  * [ ] **DEPLOY031:** Verify retries\n";
+
+// Only the app transport is replaced. Its registered handlers and HTTP server run unchanged.
+const sdk = `export class CanvasError extends Error { constructor(code, message) { super(message); this.code = code; } }
+export const createCanvas = (def) => def;
+export const joinSession = async (definition) => globalThis.captureBacklogDefinition(definition);`;
+
+async function fixtureEntry(root, head) {
+    const source = new URL("../extensions/backlog-canvas/", import.meta.url);
+    const target = join(root, "canvas");
+    await mkdir(target);
+    const runtime = (await readdir(source, { withFileTypes: true }))
+        .filter((entry) => entry.isFile() && /\.(?:m?js|css)$/.test(entry.name));
+    await Promise.all(runtime.map(({ name }) => copyFile(new URL(name, source), join(target, name))));
+    const entry = pathToFileURL(join(target, "extension.mjs"));
+    if (head === undefined) return entry;
+    const bundle = join(target, "polr-embed");
+    const web = join(bundle, "web");
+    await mkdir(web, { recursive: true });
+    await writeFile(join(web, "index.html"), `<!doctype html><html><head>${head}</head><body>Polr fixture</body></html>`);
+    await writeFile(join(bundle, "markdown-backlog.mjs"), `
+import { readFileSync } from "node:fs";
+import { basename } from "node:path";
+export class MarkdownBacklogError extends Error {}
+export const createMarkdownBacklog = (file) => ({ read() {
+    const source = readFileSync(file, "utf8");
+    if (source.startsWith("# Unsupported")) throw new MarkdownBacklogError("No supported backlog milestones found.");
+    return { fileName: basename(file), source };
+} });
+export const createMarkdownHandler = (backlog, { basePath }) => (req, res) => {
+    if (req.method !== "GET" || req.url !== basePath + "/__polr/markdown") return false;
+    res.setHeader("Content-Type", "application/json");
+    res.end(JSON.stringify(backlog.read()));
+    return true;
+};`);
+    return entry;
+}
+
+function frameUrl(page, base) {
+    const src = page.match(/<iframe class="polr-frame"[^>]+src="([^"]+)"/)?.[1];
+    return src && new URL(src.replaceAll("&amp;", "&"), base);
+}
+
+async function setup(t, head) {
+    const root = await mkdtemp(join(tmpdir(), "backlog-live-test-"));
+    const priorHome = process.env.COPILOT_HOME;
+    process.env.COPILOT_HOME = join(root, "copilot-home");
+    const project = join(root, "project");
+    await Promise.all([mkdir(process.env.COPILOT_HOME), mkdir(project)]);
+    await writeFile(join(project, "backlog.md"), source);
+    const cleanup = [];
+    const hooks = registerHooks({ resolve(specifier, context, next) {
+        if (specifier === "@microsoft/copilot-sdk/extension") {
+            return { url: `data:text/javascript,${encodeURIComponent(sdk)}`, shortCircuit: true };
+        }
+        return next(specifier, context);
+    } });
+    t.after(async () => {
+        try {
+            for (const close of cleanup) await close();
+        } finally {
+            hooks.deregister();
+            delete globalThis.captureBacklogDefinition;
+            if (priorHome === undefined) delete process.env.COPILOT_HOME;
+            else process.env.COPILOT_HOME = priorHome;
+            await rm(root, { recursive: true, force: true });
+        }
+    });
+    const entryUrl = await fixtureEntry(root, head);
+    async function open(sessionId, workingDirectory = project, file, beforeSnapshot) {
+        let definition;
+        const workspacePath = join(root, `session-${sessionId}`);
+        await mkdir(workspacePath, { recursive: true });
+        globalThis.captureBacklogDefinition = (def) => {
+            definition = def;
+            return {
+                sessionId, workspacePath,
+                rpc: { metadata: { snapshot: async () => {
+                    await beforeSnapshot?.();
+                    return { sessionId, workingDirectory, isRemote: false };
+                } } },
+            };
+        };
+        const entry = new URL(entryUrl);
+        entry.searchParams.set("instance", randomUUID());
+        await import(entry.href);
+        const [canvas] = definition.canvases.definitions;
+        const tools = Object.fromEntries(definition.tools.definitions.map(({ name, handler }) => [name, handler]));
+        const context = { sessionId, instanceId: "test", session: { workingDirectory }, input: file ? { file } : {} };
+        const { url } = await canvas.open(context);
+        cleanup.push(() => canvas.onClose(context));
+        const live = new URL(url);
+        live.searchParams.set("view", "live");
+        const response = await fetch(live);
+        const wrapper = await response.text();
+        const frame = frameUrl(wrapper, live);
+        const rendered = new URL(response.url);
+        const direct = rendered.searchParams.get("fullPage") === "1" ? rendered : undefined;
+        const polr = direct ?? frame;
+        const pane = polr && new URL("live-panel", polr);
+        const page = pane ? await fetch(pane).then((response) => response.text()) : wrapper;
+        const livePath = page.match(/data-live-url="([^"]+)"/)?.[1];
+        const endpoint = livePath && new URL(livePath, url);
+        return {
+            url, wrapper, frame, direct, pane, page, endpoint, canvas, context, tools,
+            report: async (input, invocation = {}) => {
+                const result = await tools.report_backlog_task(input, { sessionId, ...invocation });
+                return typeof result === "string" ? JSON.parse(result) : result;
+            },
+            snapshot: async () => {
+                const response = await fetch(endpoint, { headers });
+                assert.equal(response.status, 200);
+                return response.json();
+            },
+            control: (row, action, origin = endpoint.origin) => fetch(endpoint, {
+                method: "POST",
+                headers: { ...headers, Origin: origin, "Content-Type": "application/json" },
+                body: JSON.stringify({ id: row.id, revision: row.revision, action }),
+            }),
+        };
+    }
+    return { root, project, open };
+}
+
+async function status(response, expected) {
+    const actual = await response;
+    assert.equal(actual.status, expected);
+    await actual.text();
+}
+
+async function json(response, expected) {
+    const actual = await response;
+    assert.equal(actual.status, expected);
+    assert.match(actual.headers.get("content-type"), /^application\/json\b/);
+    return actual.json();
+}
+
+function chooseFile(url, file, headers = canvasHeaders, origin = new URL(url).origin) {
+    return fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Origin: origin, ...headers },
+        body: JSON.stringify({ file }),
+    });
+}
+
+test("Live history and real pause/resume acknowledgments survive re-opening", async (t) => {
+    const { open, project } = await setup(t);
+    const panel = await open("reporter");
+    const agent = { agentId: "reporting-agent" };
+    assert.match(panel.page, /aria-current="page">Live<\/a>/);
+    let report = await panel.report(update, agent);
+    for (let i = 1; i <= 5; i++) {
+        report = await panel.report({ ...update, revision: report.revision, step: `Test pass ${i}.` }, agent);
+    }
+    let [active] = (await panel.snapshot()).active;
+    assert.equal(active.title, "M1 Deploy / Verify retries");
+    assert.deepEqual(active.updates.map(({ step }) => step), [1, 2, 3, 4, 5].map((i) => `Test pass ${i}.`));
+    await writeFile(join(project, "backlog.md"), source.replace("Verify retries", "Verify retries after a timeout"));
+    await status(panel.control(active, "pause"), 409);
+    [active] = (await panel.snapshot()).active;
+    assert.equal(active.title, "M1 Deploy / Verify retries after a timeout");
+    await status(panel.control(active, "pause", "https://example.net"), 403);
+    await status(panel.control(active, "pause"), 200);
+    await status(panel.control(active, "pause"), 409);
+
+    const pending = await panel.report(checkpoint, agent);
+    assert.equal(pending.state, "pausing");
+    assert.equal((await panel.snapshot()).active[0].state, "pausing");
+    assert.equal((await panel.report({ ...update, revision: pending.revision }, agent)).resultType, "failure");
+    const acknowledge = { kind: "acknowledge", taskId: update.taskId, requestId: pending.request.id };
+    assert.equal((await panel.report(acknowledge, { agentId: "different-agent" })).resultType, "failure");
+    assert.equal((await panel.report(acknowledge, agent)).state, "paused");
+    assert.equal((await panel.report(acknowledge, agent)).resultType, "failure");
+
+    await panel.canvas.onClose(panel.context);
+    const reopened = await open("reporter");
+    const [paused] = (await reopened.snapshot()).active;
+    assert.equal(paused.state, "paused");
+    assert.deepEqual(paused.updates, active.updates);
+    await status(reopened.control(paused, "resume"), 200);
+    const resume = await reopened.report(checkpoint, agent);
+    assert.equal(resume.state, "resuming");
+    assert.equal(resume.request.action, "resume");
+    assert.equal((await reopened.report({ ...acknowledge, requestId: resume.request.id }, agent)).state, "active");
+});
+
+test("only explicitly shared reports and diffs cross local sessions on the exact file", async (t) => {
+    const { open, project, root } = await setup(t);
+    const owner = await open("owner");
+    const peer = await open("peer");
+    const copy = join(root, "other-worktree");
+    await mkdir(copy);
+    await writeFile(join(copy, "backlog.md"), source);
+    await writeFile(join(project, "another.md"), source);
+
+    const diff = "+ Authorized snapshot text.";
+    const pullRequestUrl = "https://github.com/nodejs/node/pull/42";
+    const commitUrl = `https://github.com/nodejs/node/commit/${"a".repeat(40)}`;
+    const publication = { ...update, pullRequestUrl, commitUrl, diff };
+    assert.equal((await owner.report({ ...publication, pullRequestUrl: "https://example.net/nodejs/node/pull/42" })).resultType, "failure");
+    assert.equal((await owner.report({ ...publication, etaMinutes: 12 })).resultType, "failure");
+    assert.equal((await owner.report(publication, { sessionId: "peer" })).resultType, "failure");
+    const first = await owner.report(publication);
+    const [privateRow] = (await owner.snapshot()).active;
+    const peerDiff = `${peer.endpoint}/${privateRow.id}/diff`;
+    assert.equal((await peer.snapshot()).active.length, 0);
+    await status(fetch(peerDiff, { headers }), 404);
+
+    await owner.report({ ...update, revision: first.revision, share: true, etaMinutes: 12, etaReason: "Two retries remain in the replay." });
+    const [shared] = (await peer.snapshot()).active;
+    assert.equal(shared.mine, false);
+    assert.equal(shared.pullRequestUrl, pullRequestUrl);
+    assert.equal(shared.commitUrl, commitUrl);
+    assert.equal(shared.updates.at(-1).etaMinutes, 12);
+    assert.equal(await fetch(peerDiff, { headers }).then((response) => response.json()), diff);
+    await status(peer.control(shared, "pause"), 403);
+    assert.equal((await peer.report(checkpoint)).state, "unreported");
+    assert.equal((await (await open("other", copy)).snapshot()).active.length, 0);
+    assert.equal((await (await open("other-file", project, "another.md")).snapshot()).active.length, 0);
+
+    const changed = new URL(owner.url);
+    changed.searchParams.set("file", "another.md");
+    await status(fetch(changed), 200);
+    await status(owner.control(shared, "pause"), 405);
+    await status(fetch(peer.endpoint), 403);
+});
+
+test("completion enforces current protocol and report fields without touching Markdown", async (t) => {
+    const { open, project } = await setup(t);
+    const panel = await open("owner");
+    const file = join(project, "backlog.md");
+    const first = await panel.report(update);
+    assert.deepEqual(first.missing, [
+        "quality-1", "quality-2", "quality-3", "quality-4", "quality-5", "quality-6",
+        "protocol-1", "protocol-2", "response-1", "response-2",
+    ]);
+    const completion = {
+        kind: "complete", taskId: update.taskId, revision: first.revision,
+        summary: "Reused the retry helper, fixing a dropped update.",
+        evidence: { revision: first.requirements.revision, entries: [{ key: "protocol-1", value: "Reused retryDelay in retry.ts." }] },
+    };
+    const missing = await panel.report(completion);
+    assert.equal(missing.resultType, "failure");
+    assert.match(missing.textResultForLlm, /quality-6.*Conformance/);
+    assert.match(missing.textResultForLlm, /response-2.*Benchmark results/);
+    const placeholder = await panel.report({
+        ...completion, evidence: { ...completion.evidence, entries: [{ key: "response-2", value: "Before 52 ms; after: pending." }] },
+    });
+    assert.equal(placeholder.resultType, "failure");
+    assert.match(placeholder.textResultForLlm, /needs a concrete result/);
+    assert.equal((await panel.snapshot()).completed.length, 0);
+
+    const changed = source.replace("Find an existing retry helper.", "Find and reuse an existing retry helper.");
+    await writeFile(file, changed);
+    assert.match((await panel.report(completion)).textResultForLlm, /rules changed/i);
+    const current = await panel.report(checkpoint);
+    const results = [
+        "100 retries replayed in 52 ms p95.", "RetryCase failed on one dropped update.",
+        "Reused retryDelay and preserved the pending update.", "RetryCase passed after the change.",
+        "Same 100 retries replayed in 51 ms p95.", "Existing protocol suite: 21 cases passed.",
+        "Used retryDelay from retry.ts.", "Ran RetryCase on the same 100 retries.",
+        "retry.ts preserves the update; retry.test.ts covers the regression.", "Same replay, p95: 52 ms before, 51 ms after.",
+    ];
+    const evidence = current.requirements.items.map(({ key }, i) => ({ key, value: results[i] }));
+    const partial = await panel.report({ ...update, revision: current.revision, evidence: { revision: current.requirements.revision, entries: evidence.slice(0, 7) } });
+    assert.equal((await panel.snapshot()).active[0].evidence.length, 7);
+    const done = await panel.report({ ...completion, revision: partial.revision, evidence: { revision: current.requirements.revision, entries: evidence.slice(7) } });
+    assert.equal(done.state, "completed");
+    assert.equal(done.markdownChanged, false);
+    assert.equal(await readFile(file, "utf8"), changed);
+    const reopened = await open("owner");
+    const state = await reopened.snapshot();
+    assert.deepEqual(state.active, []);
+    assert.equal(state.completed.length, 1);
+    const report = await fetch(`${reopened.endpoint}/${state.completed[0].id}/completion`, { headers }).then((response) => response.json());
+    assert.equal(report.summary, completion.summary);
+    assert.deepEqual(report.proof.map(({ value }) => value), results);
+});
+
+test("legacy read-only details and session progress still work without Polr", async (t) => {
+    const { open, project } = await setup(t);
+    const panel = await open("legacy");
+    const html = await fetch(panel.url).then((response) => response.text());
+    assert.match(html, /Showing read-only backlog details/);
+    assert.match(html, /Verify retries/);
+    assert.match(html, /id="completion-reports"/);
+    assert.doesNotMatch(html, /<iframe/);
+    assert.deepEqual(panel.canvas.actions.map(({ name }) => name), ["read_backlog", "edit_backlog"]);
+    await assert.rejects(panel.canvas.actions[0].handler(panel.context), { code: "backlog_not_editable" });
+    const report = panel.tools.report_backlog_progress;
+    const invocation = { sessionId: panel.context.sessionId };
+    const progress = new URL(html.match(/data-progress-url="([^"]+)"/)[1], panel.url);
+    await report({ summary: "Running smoke checks", etaMinutes: 2 }, invocation);
+    assert.equal((await fetch(progress).then((response) => response.json())).summary, "Running smoke checks");
+    await report({ summary: null }, invocation);
+    assert.equal(await fetch(progress).then((response) => response.json()), null);
+    assert.equal(await readFile(join(project, "backlog.md"), "utf8"), source);
+
+    const simple = "# Existing backlog\n\n* (current) [ ] **M1:** Deploy\n  * [ ] **DEPLOY031:** Verify retries\n";
+    await writeFile(join(project, "simple.md"), simple);
+    const started = await panel.report({ ...update, file: "simple.md" });
+    const done = await panel.report({
+        kind: "complete", taskId: update.taskId, file: "simple.md", revision: started.revision,
+        summary: "Recorded one retry verification and kept the existing backlog format.",
+        evidence: { revision: started.requirements.revision, entries: [] },
+    });
+    assert.equal(done.markdownChanged, false);
+    assert.equal(await readFile(join(project, "simple.md"), "utf8"), simple);
+});
+
+test("a marked Polr mount owns the tabs and serves the real Live pane for its selected file", async (t) => {
+    const { open, project } = await setup(t, liveMarker);
+    const panel = await open("compatible", project, "backlog.md");
+    const initial = await fetch(panel.url).then((response) => response.text());
+    const frame = frameUrl(initial, panel.url);
+    assert.equal(frame.search, "?canvas=1");
+    assert.equal(panel.frame.pathname, frame.pathname);
+    assert.equal(panel.frame.search, "?canvas=1&view=live");
+    assert.doesNotMatch(initial + panel.wrapper, /class="backlog-tabs"/);
+    assert.match(panel.wrapper, /name="file" value="backlog.md"/);
+    assert.match(panel.wrapper, /view=details#backlog-source/);
+    assert.match(panel.wrapper, />Backlog details<\/a>/);
+    await status(fetch(new URL("backlog-details", frame)), 404);
+    await status(fetch(new URL("file", frame), { headers: canvasHeaders }), 404);
+    assert.match(await fetch(frame).then((response) => response.text()), /Polr fixture/);
+
+    assert.equal(panel.pane.href, new URL("live-panel", frame).href);
+    assert.match(panel.page, /data-live-mode="active"/);
+    assert.doesNotMatch(panel.page, /<header\b|<nav\b|<footer\b|data-progress-url|<iframe\b/);
+    for (const asset of panel.page.matchAll(/(?:src|href)="([^"]+\.(?:js|css))"/g)) {
+        await status(fetch(new URL(asset[1], panel.pane)), 200);
+    }
+    assert.match(panel.page, /<script defer src="[^"]+\/live\.js"/);
+    assert.match(panel.page, /<link rel="stylesheet" href="[^"]+\/backlog\.css"/);
+
+    const detailsUrl = new URL(panel.url);
+    detailsUrl.searchParams.set("view", "details");
+    const details = await fetch(detailsUrl).then((response) => response.text());
+    assert.match(details, /id="backlog-source"/);
+    assert.match(details, /id="completion-reports"/);
+    assert.match(details, />Open Polr<\/a>/);
+    assert.doesNotMatch(details, /<iframe\b/);
+
+    await panel.report(update);
+    const [row] = (await panel.snapshot()).active;
+    assert.equal(row.title, "M1 Deploy / Verify retries");
+    await status(panel.control(row, "pause"), 200);
+    assert.equal((await panel.report(checkpoint)).state, "pausing");
+
+    await status(fetch(panel.pane, { headers: { Origin: "https://example.net" } }), 403);
+    await status(fetch(panel.pane, { method: "POST" }), 405);
+    await status(fetch(`${panel.pane}?file=another.md`), 400);
+    await writeFile(join(project, "another.md"), source);
+    const changed = new URL(panel.url);
+    changed.searchParams.set("file", "another.md");
+    await status(fetch(changed), 200);
+    await status(fetch(panel.pane), 404);
+    await status(fetch(panel.endpoint, { headers }), 404);
+});
+
+test("full-page Polr opens directly and presents progress and completed reports inside Live", async (t) => {
+    const { open, project } = await setup(t, `${liveMarker}${fullPageMarker}`);
+    await writeFile(join(project, "backlog.md"), mountedBacklog);
+    const panel = await open("full-page", project, "backlog.md");
+    const polr = new URL(panel.url);
+    assert.equal(polr.search, "?canvas=1&fullPage=1");
+    assert.equal(panel.direct.pathname, polr.pathname);
+    assert.equal(panel.direct.search, "?canvas=1&fullPage=1&view=live");
+    assert.equal(panel.frame, undefined);
+    const native = await fetch(polr, { redirect: "manual" });
+    assert.equal(native.status, 200);
+    assert.equal(native.headers.get("location"), null);
+    assert.equal(native.headers.get("cache-control"), "no-store");
+    const app = await native.text();
+    assert.match(app, /<body>Polr fixture<\/body>/);
+    assert.doesNotMatch(app + panel.wrapper, /PROJECT BACKLOG|data-progress-url|polr-frame|class="backlog-tabs"|Backlog Canvas/);
+    assert.match(panel.page, /data-live-mode="active"/);
+    assert.match(panel.page, /<details class="live-detail" data-live-completed>\s+<summary>Completed \(0\)<\/summary>/);
+    assert.match(panel.page, /data-compact-progress hidden/);
+    assert.doesNotMatch(panel.page, /Backlog details/);
+    const fileApi = new URL("__polr/markdown", polr);
+    assert.deepEqual(await json(fetch(fileApi), 200), { fileName: "backlog.md", source: mountedBacklog });
+    const entry = new URL("..", polr);
+    entry.pathname = entry.pathname.slice(0, -1);
+    entry.searchParams.set("file", "missing.md");
+    entry.searchParams.set("view", "details");
+    await status(fetch(entry, { redirect: "manual" }), 404);
+    await status(fetch(new URL("backlog-details", polr)), 404);
+    entry.searchParams.set("view", "live");
+    const deepLink = await fetch(entry);
+    assert.equal(deepLink.url, panel.direct.href);
+    await deepLink.text();
+
+    const progress = new URL(panel.page.match(/data-progress-url="([^"]+)"/)[1], polr);
+    assert.equal(progress.href, new URL("progress", polr).href);
+    assert.equal(await json(fetch(progress), 200), null);
+    const reportProgress = panel.tools.report_backlog_progress;
+    const invocation = { sessionId: panel.context.sessionId };
+    await reportProgress({ summary: "Running smoke checks", etaMinutes: 2 }, invocation);
+    assert.equal((await json(fetch(progress), 200)).summary, "Running smoke checks");
+    await reportProgress({ summary: null }, invocation);
+    assert.equal(await json(fetch(progress), 200), null);
+
+    await panel.report(update);
+    const [active] = (await panel.snapshot()).active;
+    assert.equal(active.title, "M1 Deploy / Verify retries");
+    await status(panel.control(active, "pause"), 200);
+    const pause = await panel.report(checkpoint);
+    assert.equal((await panel.report({ kind: "acknowledge", taskId: update.taskId, requestId: pause.request.id })).state, "paused");
+    await status(panel.control((await panel.snapshot()).active[0], "resume"), 200);
+    const resume = await panel.report(checkpoint);
+    const resumed = await panel.report({ kind: "acknowledge", taskId: update.taskId, requestId: resume.request.id });
+    const completion = await panel.report({
+        kind: "complete", taskId: update.taskId, revision: resumed.revision, summary: "Verified retry handling.",
+        evidence: { revision: resumed.requirements.revision, entries: [] },
+    });
+    assert.equal(completion.markdownChanged, false);
+    const { active: remaining, completed } = await panel.snapshot();
+    assert.deepEqual(remaining, []);
+    assert.equal(completed.length, 1);
+    const saved = await json(fetch(`${panel.endpoint}/${completed[0].id}/completion`, { headers }), 200);
+    assert.equal(saved.summary, "Verified retry handling.");
+    assert.equal(await readFile(join(project, "backlog.md"), "utf8"), mountedBacklog);
+});
+
+test("the full-page filename menu validates selection before rotating the mount", async (t) => {
+    const { open, project } = await setup(t, `${liveMarker}${fullPageMarker}`);
+    const panel = await open("file-menu", project, "backlog.md");
+    const polr = new URL(panel.url);
+    const file = new URL("file", polr);
+    const fileApi = new URL("__polr/markdown", polr);
+    const info = await json(fetch(file, { headers: canvasHeaders }), 200);
+    assert.equal(info.current, "backlog.md");
+    assert.equal(info.explicit, true);
+    assert.match(info.autoDetected, /^backlog\.md$/i);
+    assert.match(info.canvasVersion, /^\d+\.\d+\.\d+/);
+    await json(fetch(file), 403);
+    await json(fetch(file, { headers: { ...canvasHeaders, Origin: "https://example.net" } }), 403);
+    await json(chooseFile(file, "missing.md", {}), 403);
+    await json(chooseFile(file, "missing.md", canvasHeaders, "https://example.net"), 403);
+    await json(fetch(file, {
+        method: "POST", headers: { ...canvasHeaders, "Content-Type": "application/json" }, body: "{}",
+    }), 403);
+    await json(fetch(file, {
+        method: "POST", headers: { ...canvasHeaders, Origin: file.origin, "Content-Type": "text/plain" }, body: "{}",
+    }), 403);
+    await json(chooseFile(`${file}?file=other.md`, "other.md"), 400);
+    await json(chooseFile(file, null), 400);
+    await json(chooseFile(file, "missing.md"), 404);
+    await json(chooseFile(file, "../outside.md"), 422);
+    await writeFile(join(project, "unsupported.md"), "# Unsupported backlog\n");
+    assert.match((await json(chooseFile(file, "unsupported.md"), 422)).error, /No supported backlog milestones/);
+    assert.deepEqual(await json(fetch(file, { headers: canvasHeaders }), 200), info);
+    assert.equal((await json(fetch(fileApi), 200)).fileName, "backlog.md");
+    await status(fetch(panel.pane), 200);
+
+    await writeFile(join(project, "other.md"), mountedBacklog.replace("Verify retries", "Review timeouts"));
+    const switched = await json(chooseFile(file, "other.md"), 200);
+    const otherPolr = new URL(switched.url, polr);
+    assert.equal(otherPolr.origin, polr.origin);
+    assert.equal(otherPolr.search, "?canvas=1&fullPage=1");
+    assert.notEqual(otherPolr.pathname, polr.pathname);
+    const [read] = panel.canvas.actions;
+    assert.equal((await read.handler(panel.context)).file, "other.md");
+    const reopened = await panel.canvas.open(panel.context);
+    assert.equal(reopened.url, otherPolr.href);
+    await status(fetch(reopened.url, { redirect: "manual" }), 200);
+    assert.match((await json(fetch(new URL("__polr/markdown", otherPolr)), 200)).source, /Review timeouts/);
+    for (const old of [polr, file, fileApi, panel.pane, panel.endpoint, new URL("progress", polr)]) {
+        await status(fetch(old, { headers: { ...headers, ...canvasHeaders }, redirect: "manual" }), 404);
+    }
+    await json(chooseFile(file, "backlog.md"), 404);
+
+    const otherFile = new URL("file", otherPolr);
+    const reset = new URL((await json(chooseFile(otherFile, ""), 200)).url, polr);
+    assert.notEqual(reset.pathname, otherPolr.pathname);
+    const auto = await json(fetch(new URL("file", reset), { headers: canvasHeaders }), 200);
+    assert.equal(auto.current, auto.autoDetected);
+    assert.equal(auto.explicit, false);
+    const again = new URL((await json(chooseFile(new URL("file", reset), "other.md"), 200)).url, polr);
+    await rm(join(project, "backlog.md"));
+    const againFile = new URL("file", again);
+    assert.equal((await json(fetch(againFile, { headers: canvasHeaders }), 200)).autoDetected, null);
+    await json(chooseFile(againFile, ""), 404);
+    assert.equal((await json(fetch(againFile, { headers: canvasHeaders }), 200)).current, "other.md");
+    await rm(join(project, "other.md"));
+    const missing = await panel.canvas.open(panel.context);
+    const fallback = await fetch(missing.url, { redirect: "manual" });
+    assert.equal(fallback.status, 404);
+    assert.match(await fallback.text(), /Change file/);
+    await status(fetch(again, { redirect: "manual" }), 404);
+});
+
+test("an overlapping file switch gets 409 while the old mount still serves the current file", async (t) => {
+    const { open, project } = await setup(t, `${liveMarker}${fullPageMarker}`);
+    const entered = Promise.withResolvers();
+    const release = Promise.withResolvers();
+    let hold = false;
+    const panel = await open("switch-conflict", project, "backlog.md", async () => {
+        if (!hold) return;
+        hold = false;
+        entered.resolve();
+        await release.promise;
+    });
+    const file = new URL("file", panel.url);
+    await writeFile(join(project, "other.md"), mountedBacklog);
+    hold = true;
+    const pending = chooseFile(file, "other.md");
+    try {
+        await Promise.race([entered.promise, pending.then((response) => assert.fail(`File switch returned ${response.status} before locking`))]);
+        await json(chooseFile(file, "backlog.md"), 409);
+        assert.equal((await json(fetch(new URL("__polr/markdown", panel.url)), 200)).fileName, "backlog.md");
+    } finally {
+        release.resolve();
+    }
+    const next = new URL((await json(pending, 200)).url, panel.url);
+    assert.equal((await json(fetch(new URL("file", next), { headers: canvasHeaders }), 200)).current, "other.md");
+});
+
+test("the full-page ADR endpoint returns only linked, contained Markdown as JSON", async (t) => {
+    const { open, project, root } = await setup(t, `${liveMarker}${fullPageMarker}`);
+    const docs = join(project, "docs");
+    const adr = "# Retry decision\n\nRetain raw **Markdown**.\n";
+    await mkdir(join(docs, "adr"), { recursive: true });
+    await writeFile(join(docs, "adr", "retry decision.md"), adr);
+    await writeFile(join(docs, "adr", "unlinked.md"), "# Unlinked\n");
+    await writeFile(join(root, "outside.md"), "# Outside workspace\n");
+    await symlink(join(root, "outside.md"), join(docs, "adr", "redirected.md"));
+    await writeFile(join(docs, "work.md"), mountedBacklog +
+        "    * ADR: [Retry decision](adr/retry%20decision.md)\n" +
+        "    * ADR: [Missing decision](adr/missing.md)\n" +
+        "    * ADR: [Outside workspace](../../outside.md)\n" +
+        "    * ADR: [Redirected](adr/redirected.md)\n");
+    const panel = await open("linked-adr", project, "docs/work.md");
+    const url = (destination) => new URL(`adr/${encodeURIComponent(destination)}`, panel.url);
+    const linked = url("adr/retry%20decision.md");
+    await json(fetch(linked), 403);
+    await json(fetch(linked, { headers: { ...canvasHeaders, Origin: "https://example.net" } }), 403);
+    assert.deepEqual(await json(fetch(linked, { headers: canvasHeaders }), 200), {
+        label: "Retry decision", name: "docs/adr/retry decision.md", source: adr,
+    });
+    await json(fetch(url("adr/unlinked.md"), { headers: canvasHeaders }), 404);
+    await json(fetch(url("adr/missing.md"), { headers: canvasHeaders }), 404);
+    await json(fetch(url("../../outside.md"), { headers: canvasHeaders }), 422);
+    await json(fetch(url("adr/redirected.md"), { headers: canvasHeaders }), 422);
+    const next = await json(chooseFile(new URL("file", panel.url), "backlog.md"), 200);
+    await json(fetch(linked, { headers: canvasHeaders }), 404);
+    const newAdr = new URL(`adr/${encodeURIComponent("adr/retry%20decision.md")}`, new URL(next.url, panel.url));
+    await json(fetch(newAdr, { headers: canvasHeaders }), 404);
+});
+
+test("an older Polr mount keeps its existing URL and standalone Live view", async (t) => {
+    const { open } = await setup(t, `${fullPageMarker}<!-- ${liveMarker} -->`);
+    const panel = await open("legacy-polr");
+    const initial = await fetch(panel.url).then((response) => response.text());
+    const frame = frameUrl(initial, panel.url);
+    assert.equal(frame.search, "");
+    assert.match(initial, /class="backlog-tabs"/);
+    assert.match(panel.page, /aria-current="page">Live<\/a>/);
+    assert.doesNotMatch(panel.page, /<iframe\b/);
+    await status(fetch(new URL("live-panel", frame)), 404);
+    await status(fetch(new URL("backlog-details", frame)), 404);
+    await status(fetch(new URL("file", frame), { headers: canvasHeaders }), 404);
+});
