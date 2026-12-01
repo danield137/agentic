@@ -10713,21 +10713,24 @@ function updateItem(backlog, edit) {
   const { owner, item, source, isTask } = findItem(backlog, edit.id);
   if (owner.milestone.phase === "done") throw new MarkdownBacklogError(422, "Archive entries are read-only.");
   let text2 = backlog.text;
+  let parsed;
   if (edit.title !== void 0 && edit.title !== item.title) {
     if (!edit.title.trim() || edit.title !== edit.title.trim() || /[\r\n\0\uD800-\uDFFF]/u.test(edit.title)) {
       throw new MarkdownBacklogError(422, "Enter a nonempty, single-line title without outer spaces.");
     }
     text2 = splice(text2, source.title, edit.title);
-    const updated = findItem(parseBacklog(backlog.bom + text2), edit.id);
+    parsed = parseBacklog(backlog.bom + text2);
+    const updated = findItem(parsed, edit.id);
     if (updated.item.title !== edit.title || JSON.stringify(updated.source.links) !== JSON.stringify(source.links)) {
       throw new MarkdownBacklogError(422, "Renaming must leave the item's existing Markdown links unchanged.");
     }
   }
-  if (edit.completed === void 0) return text2;
+  if (edit.completed === void 0) return { text: text2, parsed };
   if (!isTask || item.checkbox === "-" || owner.milestone.checkbox !== " ") {
     throw new MarkdownBacklogError(422, "Only non-skipped tasks in open milestones can be completed or reopened.");
   }
-  return edit.completed === (item.checkbox === "x") ? text2 : splice(text2, { start: source.checkbox, end: source.checkbox + 1 }, edit.completed ? "x" : " ");
+  if (edit.completed === (item.checkbox === "x")) return { text: text2, parsed };
+  return { text: splice(text2, { start: source.checkbox, end: source.checkbox + 1 }, edit.completed ? "x" : " ") };
 }
 function moveTask(backlog, edit) {
   const { owner, source } = findItem(backlog, edit.id);
@@ -10736,11 +10739,11 @@ function moveTask(backlog, edit) {
   if (owner.tasksStart === null || !source.block || target.tasksStart === null) {
     throw new MarkdownBacklogError(422, "Tasks can only move between open milestones with plain, contiguous task lists.");
   }
-  if (edit.afterId === edit.id && owner === target) return backlog.text;
+  if (edit.afterId === edit.id && owner === target) return backlog;
   const destination = edit.afterId === null ? target.tasksStart : target.tasks.find(({ task }) => task.id === edit.afterId)?.source.block?.end;
   if (destination === void 0) throw new MarkdownBacklogError(422, "The move target is not in that milestone.");
   const { start, end } = source.block;
-  if (owner === target && destination === start) return backlog.text;
+  if (owner === target && destination === start) return backlog;
   if (!/[\r\n]/.test(backlog.text[end - 1]) || !/[\r\n]/.test(backlog.text[destination - 1])) {
     throw new MarkdownBacklogError(422, "This move requires a final newline in the Markdown file.");
   }
@@ -10748,17 +10751,19 @@ function moveTask(backlog, edit) {
   const offset = destination > start ? destination - (end - start) : destination;
   const block = backlog.text.slice(start, end);
   const updated = splice(without, { start: offset, end: offset }, block);
-  const { owner: moved, source: movedSource } = findItem(parseBacklog(backlog.bom + updated), edit.id);
+  const parsed = parseBacklog(backlog.bom + updated);
+  const { owner: moved, source: movedSource } = findItem(parsed, edit.id);
   const index2 = moved.tasks.findIndex(({ task }) => task.id === edit.id);
   const movedBlock = movedSource.block;
   if (moved.milestone.key !== edit.milestoneId || (moved.tasks[index2 - 1]?.task.id ?? null) !== edit.afterId || !movedBlock || updated.slice(movedBlock.start, movedBlock.end) !== block) {
     throw new MarkdownBacklogError(422, "This move would change the Markdown structure.");
   }
-  return updated;
+  return parsed;
 }
 function editBacklogSource(backlog, edit) {
-  const updated = edit.kind === "update" ? updateItem(backlog, edit) : moveTask(backlog, edit);
-  return backlog.bom + updated;
+  if (edit.kind === "update") return updateItem(backlog, edit);
+  const parsed = moveTask(backlog, edit);
+  return { text: parsed.text, parsed };
 }
 const MARKDOWN_ENDPOINT = "/__polr/markdown";
 const MARKDOWN_ADR_ENDPOINT = `${MARKDOWN_ENDPOINT}/adr`;
@@ -10901,18 +10906,26 @@ function createMarkdownBacklog(absoluteFilePath, { root = dirname(absoluteFilePa
   if (!selectedRoot.isDirectory()) throw new MarkdownBacklogError(422, "The Markdown root must be a directory.");
   const path = join(parent, fileName);
   pathInside(authorizedRoot, path);
+  let lastParse;
   function readSelected() {
     if (!selectedDirectory(parent, selectedParent)) throw staleFile();
     return readFile(path);
   }
-  function snapshot(file, source = decodeFile(file.bytes), backlog = parseBacklog(source)) {
+  function parseSelected(file) {
+    if (lastParse?.revision === file.revision) return lastParse.backlog;
+    const backlog = parseBacklog(decodeFile(file.bytes));
+    lastParse = { revision: file.revision, backlog };
+    return backlog;
+  }
+  function snapshot(file, backlog = parseSelected(file)) {
     return {
       fileName,
       revision: file.revision,
       modifiedAt: Number(file.stat.mtimeMs),
       intro: backlog.intro,
-      source,
-      milestones: backlog.milestones.map(({ milestone }) => milestone)
+      source: backlog.bom + backlog.text,
+      // Callers may mutate a snapshot; never expose references to the kept parse.
+      milestones: structuredClone(backlog.milestones.map(({ milestone }) => milestone))
     };
   }
   function read() {
@@ -10937,17 +10950,18 @@ function createMarkdownBacklog(absoluteFilePath, { root = dirname(absoluteFilePa
     }
     const file = readSelected();
     if (file.revision !== revision) throw staleFile();
-    const source = decodeFile(file.bytes);
-    const backlog = parseBacklog(source);
-    const updated = editBacklogSource(backlog, command);
-    if (updated === source) return snapshot(file, source, backlog);
+    const backlog = parseSelected(file);
+    const { text: text2, parsed } = editBacklogSource(backlog, command);
+    if (text2 === backlog.text) return snapshot(file, backlog);
+    const updated = backlog.bom + text2;
     const bytes = Buffer.from(updated, "utf8");
     if (bytes.length > MAX_FILE_BYTES) throw new MarkdownBacklogError(413, "This edit exceeds the 1 MiB file limit.");
-    const parsed = parseBacklog(updated);
+    const updatedBacklog = parsed ?? parseBacklog(updated);
     replaceFile(path, bytes, file);
     const saved = readSelected();
     if (!saved.bytes.equals(bytes)) throw staleFile();
-    return snapshot(saved, updated, parsed);
+    lastParse = { revision: saved.revision, backlog: updatedBacklog };
+    return snapshot(saved, updatedBacklog);
   }
   return {
     read,
