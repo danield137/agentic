@@ -12,3 +12,5 @@ logs/
 .DS_Store
 __pycache__/
 
+# Runtime extension source-write locks are not extension assets.
+.github/extensions/*/.source-write.lock

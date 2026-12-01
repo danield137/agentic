@@ -17,6 +17,13 @@ install_instructions.sh                        symlinks only instructions/
 `agents/`, `hooks/`, and `mcp-config.json` are also recognized by `install.sh`;
 create them here when needed and re-run the script.
 
+## Canvas extensions
+
+[Page Annotator](.github/extensions/page-annotator/README.md) draws on local HTML
+previews and exposes saved marks to Copilot. It lives under
+`.github/extensions/page-annotator/`; the existing installer is unchanged.
+See its README for project/user-scope setup and framing limitations.
+
 ## Install on a new machine
 
 ```bash

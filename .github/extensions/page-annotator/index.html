@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Page Annotator v1.0.0</title>
+    <link rel="stylesheet" href="style.css">
+    <script type="module" src="app.js"></script>
+</head>
+<body>
+    <header>
+        <div class="heading"><strong>Page Annotator</strong><small>v1.0.0</small></div>
+        <p id="page-url"></p>
+        <div class="toolbar" role="group" aria-label="Annotation controls">
+            <button id="draw" aria-pressed="true" disabled>Draw</button>
+            <button id="interact" aria-pressed="false" disabled>Interact</button>
+            <button id="undo" disabled>Undo last mark</button>
+            <button id="reload" disabled>Reload saved marks</button>
+        </div>
+        <p id="help">Draw over the preview. Switch to Interact to use the page. Marks are viewport-relative, not anchored to elements; scrolling or navigation can misalign them.</p>
+        <p id="status" role="status" aria-live="polite">Loading saved marks...</p>
+        <p id="error" role="alert" hidden></p>
+    </header>
+    <main aria-label="Scrollable preview viewport">
+        <div id="viewport">
+            <iframe id="preview" title="Local HTML preview" sandbox="allow-scripts allow-same-origin allow-forms"></iframe>
+            <svg id="drawing" xmlns="http://www.w3.org/2000/svg" aria-label="Freehand drawing area" aria-describedby="help"></svg>
+        </div>
+    </main>
+    <footer>If the preview is blank, check the server and its frame policy. Ask Copilot to read this canvas's get_annotations action when finished.</footer>
+</body>
+</html>
