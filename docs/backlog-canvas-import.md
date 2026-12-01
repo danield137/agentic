@@ -3,7 +3,7 @@
 The [packaging decision](adr/backlog-canvas/2026-11-28-package-polr-markdown-canvas.md)
 ships the backlog UI and its Node adapter in
 [`backlog-ui/`](../extensions/backlog-canvas/backlog-ui/). Build
-`20261129_0840` comes from Polr's Markdown mode. A folder install uses these
+`20261201_0620` comes from Polr's Markdown mode. A folder install uses these
 files directly; no checkout, dependency install, or backend is needed at runtime.
 
 ## Release requirements
@@ -24,22 +24,26 @@ not shown in full-page canvas mode. Never copy a whole output folder or
 personal installation. Exclude source maps, local build metadata, environment
 files, source history, import data, databases, logs, and user or session state.
 
-The full-page build's `backlog-ui/web/index.html` must declare both
-`<meta name="polr-canvas-live" content="1">` and
-`<meta name="polr-canvas-full-page" content="1">`. Keep the filename menu
-and a Markdown snapshot that includes `source` in sync with the provider.
+The provider opens the selected mount directly at `<mount>/`, or
+`<mount>/?view=live` for a Live link. Ship a matching UI and adapter together;
+the provider does not negotiate older builds. The provider passes the
+authorized workspace root to the adapter for linked ADR reads.
 
 | Route under the current backlog UI mount | Contract |
 | --- | --- |
-| `GET ./file` | Selected path, whether explicit, auto-detected path or `null`, and canvas version. |
-| `POST ./file` | Select `{"file":"docs/backlog.md"}`, or `{"file":""}` for auto-detection. Returns `{"url":"..."}` and revokes the old mount only on success. |
-| `GET ./adr/<encoded-destination>` | Returns `label`, workspace-relative `name`, and raw `source` for an ADR linked from the selected backlog. |
+| `GET ./host.json` | Describes the Backlog Canvas label, `changeFile` URL and selection metadata, Live tab, and stylesheet. |
+| `POST ./file` | Select `{"file":"docs/backlog.md"}`, or `{"file":""}` for auto-detection. Returns `{"url":"<new mount>/"}` and revokes the old mount only on success. |
+| `GET` / `PATCH ./__polr/markdown` | Adapter reads and revision-checked edits of the selected backlog. |
+| `GET ./__polr/markdown/adr?destination=<encoded-link>` | Adapter returns `label`, workspace-relative `name`, and raw `source` for a linked ADR. |
 | `GET ./live-panel` | Active and completed reports, and session progress when posted. |
+| `GET ./copilot-theme.css` | Canvas colors supplied by Agentic, separate from the bundled UI. |
 
-File and ADR requests require `X-Backlog-Canvas: 1`; selecting a file also
-requires same-origin JSON. Use `referrerPolicy: "same-origin"` for the POST.
-See the [Live decision](adr/backlog-canvas/2026-11-28-live-reporting-boundaries.md)
-for the boundary and fallback behavior.
+Host and adapter JSON calls require `X-Polr-Markdown: 1` on loopback.
+Writes also require JSON and a matching `Origin`; use
+`referrerPolicy: "same-origin"`. `host.json` advertises the current path,
+whether it was explicit, and the auto-detected path (or `null`) in
+`changeFile`. See the [host decision](adr/backlog-canvas/2026-11-30-describe-backlog-host-features.md)
+for the boundary.
 
 ## Replace the bundle
 

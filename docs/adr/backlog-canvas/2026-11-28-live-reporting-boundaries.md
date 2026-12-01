@@ -51,38 +51,16 @@ reachable in Live for full-page builds and in Backlog details for the fallback.
 It does not verify claims independently or write Markdown; edits through the
 backlog UI still use their own file revision.
 
-When the mounted backlog UI build advertises
-`<meta name="polr-canvas-live" content="1">`, it owns the single
-List / Board / Docs / Live tab bar. If it also advertises
-`<meta name="polr-canvas-full-page" content="1">`, the provider returns the
-current backlog UI render URL from `canvas.open` with `?canvas=1&fullPage=1`.
-The app opens that document without a launch page or redirect.
-The existing entry route still handles fallback pages and Live deep links
-(`view=live`). When the provider handles a reopen of a resident
-canvas, it uses the current selection, not the original open input. The open
-URL is tied to a single file: if the host reuses a saved URL after a selection
-change without asking the provider for a fresh one, the old mount fails closed
-rather than forwarding to the new file.
+The backlog UI opens directly on the selected file. The
+[host description decision](2026-11-30-describe-backlog-host-features.md)
+defines how the provider advertises Live, file switching, and the theme,
+and how the Markdown adapter serves linked ADRs. A successful file switch
+revokes the previous mount and its Live routes. Reopening the canvas uses
+the current selection, not the original open input.
 
-The full-page build opens **Change file** and **View Markdown** from its
-filename menu instead of opening a separate Backlog details page. It reads
-`./file` for the selected and auto-detected paths and posts `{"file":"docs/backlog.md"}`
-to select a file (or `{"file":""}` for auto-detection). The provider prepares
-a new mount before replacing the old one; rejected or concurrent selections
-do not revoke the current file. A successful response supplies the new URL
-and revokes the old mount and its Live routes.
-
-The backlog UI shows source, notes, and dependencies from its Markdown snapshot.
-It reads only linked decision records from `./adr/<encoded-destination>`;
-the provider reuses the same workspace containment checks as the fallback.
-The file and ADR routes require a loopback request and
-`X-Backlog-Canvas: 1`; selecting a file also requires same-origin JSON.
 The themed `./live-panel` shows session progress and a collapsed Completed
-section along with active reports. These changes apply together to the
-unreleased full-page build; the two existing markers are unchanged.
-
-A build with just the Live marker keeps its embedded UI and four tabs. An
-unmarked or absent build keeps the standalone Backlog / Live navigation.
+section along with active reports. If the bundled UI or file cannot be
+opened, the read-only Backlog page still offers Live and linked ADRs.
 
 ### Before and After
 
@@ -128,9 +106,9 @@ In disposable workspaces, drive the tool and the same-origin browser endpoints.
 Check separation of sessions and files, pending and stale controls, rejection
 of incomplete completion evidence, and preservation of the accepted report and
 original Markdown. Exercise the existing progress call and both the default
-read-only view and the bundled UI. Verify that the two markers are
-required, the URL returned by `canvas.open` serves the backlog UI without a redirect,
-and only a successful file selection revokes the previous mount. Check
+read-only view and the bundled UI. Verify that `canvas.open` serves the
+backlog UI without a redirect and only a successful file selection revokes
+the previous mount. Check
 linked-only ADR reads, the removed details route, and the Live completion
 and progress sections.
 

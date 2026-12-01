@@ -147,7 +147,7 @@ function renderBacklog(doc, source, route, selection, details) {
 }
 
 function renderDocument(route, title, body, {
-    interactive = false, embedded = false, liveScript = false, pane = false, transparent = false,
+    interactive = false, liveScript = false, pane = false, transparent = false,
 } = {}) {
     return `<!doctype html>
 <html lang="en"${transparent ? ' class="live-transparent"' : ""}>
@@ -158,7 +158,7 @@ function renderDocument(route, title, body, {
     ${liveScript ? `<script defer src="${route}/live.js"></script>` : ""}
 </head>
 <body>
-<main${pane ? ' class="live-pane"' : embedded ? ' class="backlog-ui-shell"' : ""}>
+<main${pane ? ' class="live-pane"' : ""}>
     ${body}
     ${pane ? "" : `<footer>Backlog Canvas ${canvasVersion}</footer>`}
 </main>
@@ -202,7 +202,7 @@ function renderLive(liveUrl, completionUrl, live, progressUrl) {
         <details class="live-rules" data-live-rules hidden><summary>Backlog rules</summary><ul></ul></details>
         ${completionUrl
         ? `<a data-completion-link href="${completionUrl}#completion-reports" hidden>Completion reports in Backlog details</a>`
-        : progressUrl ? "" : '<p class="count" data-completion-link hidden>Completed reports are in Backlog details above the tabs.</p>'}
+        : ""}
         <p data-live-feedback role="status">Loading Live work...</p>
         <ul class="live-rows" data-live-rows></ul>
         ${completion}
@@ -211,31 +211,22 @@ function renderLive(liveUrl, completionUrl, live, progressUrl) {
 
 export function renderLivePanel(route, liveUrl, progressUrl) {
     return renderDocument(route, "Live work", renderLive(liveUrl, null, true, progressUrl), {
-        interactive: Boolean(progressUrl), liveScript: true, pane: true, transparent: Boolean(progressUrl),
+        interactive: true, liveScript: true, pane: true, transparent: true,
     });
 }
 
-export function renderPage(route, {
-    backlog, error, notice, selection = "", uiUrl, uiLive = false,
-    liveUrl, details = false, live = false,
-}) {
+export function renderPage(route, { backlog, error, notice, selection = "", liveUrl, details = false, live = false }) {
     const doc = backlog && parseBacklog(backlog.source);
-    const embedded = Boolean(uiUrl && !details && (!live || uiLive));
-    const standaloneLive = live && !embedded;
-    const completions = !embedded && renderLive(liveUrl, selectedUrl(route, selection, true), standaloneLive);
-    const body = standaloneLive ? completions
-        : embedded ? `<iframe class="backlog-ui-frame" title="Backlog workspace" src="${escape(uiUrl)}"></iframe>`
+    const reports = renderLive(liveUrl, selectedUrl(route, selection, true), live);
+    const body = live ? reports
         : doc ? renderBacklog(doc, backlog.source, route, selection, details)
         : error ? `<p class="notice" role="alert">${escape(error)}</p>`
         : '<div class="notice"><h2>No backlog found</h2><p>Use Change file to choose a project Markdown file. By default, the canvas looks for <code>backlog.md</code> in the project root or <code>docs/</code>.</p></div>';
-    const sourceUrl = embedded || standaloneLive ? `${selectedUrl(route, selection, true)}#backlog-source` : "#backlog-source";
+    const sourceUrl = live ? `${selectedUrl(route, selection, true)}#backlog-source` : "#backlog-source";
     const sourceLink = backlog
         ? `<a href="${sourceUrl}" title="View Markdown source" aria-label="View source: ${escape(backlog.name)}"><code>${escape(backlog.name)}</code></a> <span class="separation">&middot;</span> `
         : "";
-    const viewLink = uiUrl && !standaloneLive
-        ? `<a class="refresh" href="${selectedUrl(route, selection, embedded)}">${embedded ? "Backlog details" : "Open backlog UI"}</a>`
-        : "";
-    const tabs = uiLive ? "" : `<nav class="backlog-tabs" aria-label="Backlog views">
+    const tabs = `<nav class="backlog-tabs" aria-label="Backlog views">
         <a href="${selectedUrl(route, selection, details)}"${live ? "" : ' aria-current="page"'}>Backlog</a>
         <a href="${selectedUrl(route, selection, false, true)}"${live ? ' aria-current="page"' : ""}>Live</a>
     </nav>`;
@@ -244,9 +235,8 @@ export function renderPage(route, {
         <p class="kicker">PROJECT BACKLOG</p>
         <h1>${inline(doc?.title ?? "Backlog")}</h1>
         <div class="toolbar">
-            <span>${sourceLink}${embedded ? "Backlog" : standaloneLive ? "Live" : "Read-only"}</span>
+            <span>${sourceLink}${live ? "Live" : "Read-only"}</span>
             <div class="toolbar-actions">
-                ${viewLink}
                 <a class="refresh" href="${selectedUrl(route, selection, details, live)}">Refresh</a>
             </div>
         </div>
@@ -259,7 +249,7 @@ export function renderPage(route, {
         <p data-progress-detail class="count"></p>
     </section>
     ${notice && !live ? `<p class="notice" role="alert">${escape(notice)}</p>` : ""}
-    ${body}${!standaloneLive && !embedded ? completions : ""}`, { interactive: true, embedded, liveScript: Boolean(liveUrl && !embedded) });
+    ${body}${live ? "" : reports}`, { interactive: true, liveScript: Boolean(liveUrl) });
 }
 
 export function renderAdrPage(route, { label, file, error, selection = "", details = false }) {

@@ -14,15 +14,6 @@ const mediaTypes = new Map([
     [".woff2", "font/woff2"],
 ]);
 
-function canvasCapabilities(index) {
-    const markup = index.replace(/<!--[\s\S]*?-->|<script\b[^>]*>[\s\S]*?<\/script\s*>/gi, "");
-    const head = markup.match(/<head\b[^>]*>([\s\S]*?)<\/head\s*>/i)?.[1] ?? "";
-    const tags = head.matchAll(/<meta\s+name\s*=\s*(["'])(polr-canvas-(?:live|full-page))\1\s+content\s*=\s*(["'])1\3\s*\/?>/gi);
-    const names = new Set(Array.from(tags, (tag) => tag[2].toLowerCase()));
-    const canvasLive = names.has("polr-canvas-live");
-    return { canvasLive, canvasFullPage: canvasLive && names.has("polr-canvas-full-page") };
-}
-
 async function indexAssets(directory, assets = new Map(), prefix = "") {
     for (const entry of await readdir(directory, { withFileTypes: true })) {
         const path = join(directory, entry.name);
@@ -39,16 +30,13 @@ async function indexAssets(directory, assets = new Map(), prefix = "") {
 
 export async function loadBacklogUi(bundle) {
     const assets = await indexAssets(fileURLToPath(new URL("web/", bundle)));
-    const index = assets.get("index.html");
-    if (!index) throw new Error("The backlog UI is missing index.html.");
-    const capabilities = canvasCapabilities(await readFile(index.path, "utf8"));
+    if (!assets.has("index.html")) throw new Error("The backlog UI is missing index.html.");
     const backend = await import(new URL("markdown-backlog.mjs", bundle).href);
     for (const name of ["createMarkdownBacklog", "createMarkdownHandler", "MarkdownBacklogError"]) {
         if (typeof backend[name] !== "function") throw new Error(`The backlog UI is missing ${name}.`);
     }
     return {
         ...backend,
-        ...capabilities,
         async asset(key) {
             const entry = assets.get(key || "index.html");
             if (!entry) return null;
@@ -70,7 +58,7 @@ function assertLocation(file, StaleError) {
 export function mountBacklogUi(ui, basePath, file, isCurrent) {
     const { MarkdownBacklogError } = ui;
     assertLocation(file, MarkdownBacklogError);
-    const backlog = ui.createMarkdownBacklog(file.path);
+    const backlog = ui.createMarkdownBacklog(file.path, { root: file.root });
     backlog.read();
     const mount = { basePath, name: file.name, path: file.path, root: file.root };
     function assertSelected() {
@@ -85,6 +73,10 @@ export function mountBacklogUi(ui, basePath, file, isCurrent) {
         edit(revision, intent) {
             assertSelected();
             return backlog.edit(revision, intent);
+        },
+        readAdr(destination) {
+            assertSelected();
+            return backlog.readAdr(destination);
         },
     };
     return Object.assign(mount, guarded, {

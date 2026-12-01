@@ -1,8 +1,8 @@
 Backlog UI – third-party notices
-Build: 20261129_0840
+Build: 20261201_0620
 
 Third-party code and styles are bundled/compiled; no upstream dependency source patches were applied.
-Scope: 173 code/asset-bearing installed package instances and 9 supplemental attributions.
+Scope: 126 code/asset-bearing installed package instances and 9 supplemental attributions.
 
 Package mappings: each block lists the packages it covers and the source of the text.
 
@@ -34,9 +34,9 @@ IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
 CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-Packages: @lexical/clipboard@0.39.0, @lexical/code@0.39.0, @lexical/dragon@0.39.0, @lexical/extension@0.39.0, @lexical/history@0.39.0, @lexical/html@0.39.0, @lexical/link@0.39.0, @lexical/list@0.39.0, @lexical/markdown@0.39.0, @lexical/react@0.39.0, @lexical/rich-text@0.39.0, @lexical/selection@0.39.0, @lexical/text@0.39.0, @lexical/utils@0.39.0, lexical@0.39.0, use-sync-external-store@1.5.0
+Packages: @lexical/clipboard@0.39.0, @lexical/code@0.39.0, @lexical/dragon@0.39.0, @lexical/extension@0.39.0, @lexical/history@0.39.0, @lexical/html@0.39.0, @lexical/link@0.39.0, @lexical/list@0.39.0, @lexical/markdown@0.39.0, @lexical/react@0.39.0, @lexical/rich-text@0.39.0, @lexical/selection@0.39.0, @lexical/text@0.39.0, @lexical/utils@0.39.0, lexical@0.39.0
 License IDs: MIT
-Sources: node_modules/@lexical/clipboard/LICENSE; node_modules/@lexical/code/LICENSE; node_modules/@lexical/dragon/LICENSE; node_modules/@lexical/extension/LICENSE; node_modules/@lexical/history/LICENSE; node_modules/@lexical/html/LICENSE; node_modules/@lexical/link/LICENSE; node_modules/@lexical/list/LICENSE; node_modules/@lexical/markdown/LICENSE; node_modules/@lexical/react/LICENSE; node_modules/@lexical/rich-text/LICENSE; node_modules/@lexical/selection/LICENSE; node_modules/@lexical/text/LICENSE; node_modules/@lexical/utils/LICENSE; node_modules/lexical/LICENSE; node_modules/use-sync-external-store/LICENSE
+Sources: node_modules/@lexical/clipboard/LICENSE; node_modules/@lexical/code/LICENSE; node_modules/@lexical/dragon/LICENSE; node_modules/@lexical/extension/LICENSE; node_modules/@lexical/history/LICENSE; node_modules/@lexical/html/LICENSE; node_modules/@lexical/link/LICENSE; node_modules/@lexical/list/LICENSE; node_modules/@lexical/markdown/LICENSE; node_modules/@lexical/react/LICENSE; node_modules/@lexical/rich-text/LICENSE; node_modules/@lexical/selection/LICENSE; node_modules/@lexical/text/LICENSE; node_modules/@lexical/utils/LICENSE; node_modules/lexical/LICENSE
 Text SHA-256: da6d3703ed11cbe42bd212c725957c98da23cbff1998c05fa4b3d976d1a58e93
 
 MIT License
@@ -62,44 +62,14 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ------------------------------------------------------------------------------
-Packages: @radix-ui/number@1.1.1, @radix-ui/primitive@1.1.2, @radix-ui/react-alert-dialog@1.1.14, @radix-ui/react-arrow@1.1.7, @radix-ui/react-avatar@1.1.10, @radix-ui/react-checkbox@1.3.2, @radix-ui/react-collection@1.1.7, @radix-ui/react-compose-refs@1.1.2, @radix-ui/react-context@1.1.2, @radix-ui/react-dialog@1.1.14, @radix-ui/react-direction@1.1.1, @radix-ui/react-dismissable-layer@1.1.10, @radix-ui/react-dropdown-menu@2.1.15, @radix-ui/react-focus-guards@1.1.2, @radix-ui/react-focus-scope@1.1.7, @radix-ui/react-hover-card@1.1.14, @radix-ui/react-id@1.1.1, @radix-ui/react-label@2.1.7, @radix-ui/react-menu@2.1.15, @radix-ui/react-popover@1.1.14, @radix-ui/react-popper@1.2.7, @radix-ui/react-portal@1.1.9, @radix-ui/react-presence@1.1.4, @radix-ui/react-primitive@2.1.3, @radix-ui/react-radio-group@1.3.7, @radix-ui/react-roving-focus@1.1.10, @radix-ui/react-select@2.2.5, @radix-ui/react-separator@1.1.7, @radix-ui/react-slot@1.2.3, @radix-ui/react-switch@1.2.5, @radix-ui/react-toast@1.2.14, @radix-ui/react-toggle-group@1.1.10, @radix-ui/react-toggle@1.1.9, @radix-ui/react-tooltip@1.2.7, @radix-ui/react-use-callback-ref@1.1.1, @radix-ui/react-use-controllable-state@1.2.2, @radix-ui/react-use-escape-keydown@1.1.1, @radix-ui/react-use-is-hydrated@0.1.0, @radix-ui/react-use-layout-effect@1.1.1, @radix-ui/react-use-previous@1.1.1, @radix-ui/react-use-size@1.1.1, @radix-ui/react-visually-hidden@1.2.3
+Packages: @radix-ui/primitive@1.1.2, @radix-ui/react-alert-dialog@1.1.14, @radix-ui/react-arrow@1.1.7, @radix-ui/react-checkbox@1.3.2, @radix-ui/react-collection@1.1.7, @radix-ui/react-compose-refs@1.1.2, @radix-ui/react-context@1.1.2, @radix-ui/react-dialog@1.1.14, @radix-ui/react-direction@1.1.1, @radix-ui/react-dismissable-layer@1.1.10, @radix-ui/react-dropdown-menu@2.1.15, @radix-ui/react-focus-guards@1.1.2, @radix-ui/react-focus-scope@1.1.7, @radix-ui/react-hover-card@1.1.14, @radix-ui/react-id@1.1.1, @radix-ui/react-label@2.1.7, @radix-ui/react-menu@2.1.15, @radix-ui/react-popover@1.1.14, @radix-ui/react-popper@1.2.7, @radix-ui/react-portal@1.1.9, @radix-ui/react-presence@1.1.4, @radix-ui/react-primitive@2.1.3, @radix-ui/react-radio-group@1.3.7, @radix-ui/react-roving-focus@1.1.10, @radix-ui/react-separator@1.1.7, @radix-ui/react-slot@1.2.3, @radix-ui/react-tooltip@1.2.7, @radix-ui/react-use-callback-ref@1.1.1, @radix-ui/react-use-controllable-state@1.2.2, @radix-ui/react-use-escape-keydown@1.1.1, @radix-ui/react-use-layout-effect@1.1.1, @radix-ui/react-use-previous@1.1.1, @radix-ui/react-use-size@1.1.1, @radix-ui/react-visually-hidden@1.2.3
 License IDs: MIT
-Sources: https://raw.githubusercontent.com/radix-ui/primitives/fcef0668a5c827e5a4baac405474d75680f9a4eb/LICENSE; node_modules/@radix-ui/react-alert-dialog/LICENSE; node_modules/@radix-ui/react-arrow/LICENSE; node_modules/@radix-ui/react-avatar/LICENSE; node_modules/@radix-ui/react-checkbox/LICENSE; node_modules/@radix-ui/react-collection/LICENSE; node_modules/@radix-ui/react-dialog/LICENSE; node_modules/@radix-ui/react-dismissable-layer/LICENSE; node_modules/@radix-ui/react-dropdown-menu/LICENSE; node_modules/@radix-ui/react-focus-scope/LICENSE; node_modules/@radix-ui/react-hover-card/LICENSE; node_modules/@radix-ui/react-label/LICENSE; node_modules/@radix-ui/react-menu/LICENSE; node_modules/@radix-ui/react-popover/LICENSE; node_modules/@radix-ui/react-popper/LICENSE; node_modules/@radix-ui/react-portal/LICENSE; node_modules/@radix-ui/react-presence/LICENSE; node_modules/@radix-ui/react-primitive/LICENSE; node_modules/@radix-ui/react-radio-group/LICENSE; node_modules/@radix-ui/react-roving-focus/LICENSE; node_modules/@radix-ui/react-select/LICENSE; node_modules/@radix-ui/react-separator/LICENSE; node_modules/@radix-ui/react-slot/LICENSE; node_modules/@radix-ui/react-switch/LICENSE; node_modules/@radix-ui/react-toast/LICENSE; node_modules/@radix-ui/react-toggle-group/LICENSE; node_modules/@radix-ui/react-toggle/LICENSE; node_modules/@radix-ui/react-tooltip/LICENSE; node_modules/@radix-ui/react-use-controllable-state/LICENSE; node_modules/@radix-ui/react-use-is-hydrated/LICENSE; node_modules/@radix-ui/react-visually-hidden/LICENSE
+Sources: https://raw.githubusercontent.com/radix-ui/primitives/fcef0668a5c827e5a4baac405474d75680f9a4eb/LICENSE; node_modules/@radix-ui/react-alert-dialog/LICENSE; node_modules/@radix-ui/react-arrow/LICENSE; node_modules/@radix-ui/react-checkbox/LICENSE; node_modules/@radix-ui/react-collection/LICENSE; node_modules/@radix-ui/react-dialog/LICENSE; node_modules/@radix-ui/react-dismissable-layer/LICENSE; node_modules/@radix-ui/react-dropdown-menu/LICENSE; node_modules/@radix-ui/react-focus-scope/LICENSE; node_modules/@radix-ui/react-hover-card/LICENSE; node_modules/@radix-ui/react-label/LICENSE; node_modules/@radix-ui/react-menu/LICENSE; node_modules/@radix-ui/react-popover/LICENSE; node_modules/@radix-ui/react-popper/LICENSE; node_modules/@radix-ui/react-portal/LICENSE; node_modules/@radix-ui/react-presence/LICENSE; node_modules/@radix-ui/react-primitive/LICENSE; node_modules/@radix-ui/react-radio-group/LICENSE; node_modules/@radix-ui/react-roving-focus/LICENSE; node_modules/@radix-ui/react-separator/LICENSE; node_modules/@radix-ui/react-slot/LICENSE; node_modules/@radix-ui/react-tooltip/LICENSE; node_modules/@radix-ui/react-use-controllable-state/LICENSE; node_modules/@radix-ui/react-visually-hidden/LICENSE
 Text SHA-256: 0e80a2d229d2fd4fc7e8636142ec5d0ff0bc031f14c15b682e2ac01dfd5b5138
 
 MIT License
 
 Copyright (c) 2022 WorkOS
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
-
-------------------------------------------------------------------------------
-Packages: @remix-run/router@1.23.0, react-router-dom@6.30.1, react-router@6.30.1
-License IDs: MIT
-Sources: node_modules/@remix-run/router/LICENSE.md; node_modules/react-router-dom/LICENSE.md; node_modules/react-router/LICENSE.md
-Text SHA-256: 77c9ee6a9c5d5782fb0c50b50d101189116314c14f7df0a1b0d385fc96a7ba49
-
-MIT License
-
-Copyright (c) React Training LLC 2015-2019
-Copyright (c) Remix Software Inc. 2020-2021
-Copyright (c) Shopify Inc. 2022-2023
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
@@ -154,34 +124,6 @@ Repository: rollup/plugins
 
 
 ------------------------------------------------------------------------------
-Packages: @tanstack/query-core@5.83.0, @tanstack/react-query@5.83.0
-License IDs: MIT
-Sources: node_modules/@tanstack/query-core/LICENSE; node_modules/@tanstack/react-query/LICENSE
-Text SHA-256: a405ee70c632bb938acb7ac5f210e814409b3760ea9d2329d8ed8ffcfd11a0e7
-
-MIT License
-
-Copyright (c) 2021-present Tanner Linsley
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
-
-------------------------------------------------------------------------------
 Packages: @ungap/structured-clone@1.3.0
 License IDs: ISC
 Sources: node_modules/@ungap/structured-clone/LICENSE
@@ -202,34 +144,6 @@ INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES WHATSOEVER RESULTING FROM
 LOSS OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE
 OR OTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR
 PERFORMANCE OF THIS SOFTWARE.
-
-------------------------------------------------------------------------------
-Packages: @xyflow/react@12.11.6, @xyflow/system@0.0.82
-License IDs: MIT
-Sources: node_modules/@xyflow/react/LICENSE; node_modules/@xyflow/system/LICENSE
-Text SHA-256: 023119ac20fb1c8c9930abe0bcd196989a1960388529a96fc43cebf96f07c9ff
-
-MIT License
-
-Copyright (c) 2019-2025 webkid GmbH
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
 
 ------------------------------------------------------------------------------
 Packages: aria-hidden@1.2.4, react-remove-scroll@2.7.1, react-style-singleton@2.2.3, use-callback-ref@1.3.3, use-sidecar@1.1.3
@@ -486,20 +400,6 @@ Text SHA-256: 0ccbf956cffc8dcf515809433cb5242ee67c94513d46e48c261d68d0880de406
    limitations under the License.
 
 ------------------------------------------------------------------------------
-Packages: classcat@5.0.5
-License IDs: MIT
-Sources: node_modules/classcat/LICENSE.md
-Text SHA-256: f101c761d255d0dddc77dd8a9327733b03d381798ec54a1bb718367207b48a8e
-
-Copyright © Jorge Bucaran <<https://jorgebucaran.com>>
-
-Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the 'Software'), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED 'AS IS', WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
-
-------------------------------------------------------------------------------
 Packages: clsx@2.1.1
 License IDs: MIT
 Sources: node_modules/clsx/license
@@ -516,9 +416,9 @@ The above copyright notice and this permission notice shall be included in all c
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-Packages: cmdk@1.1.1, next-themes@0.3.0
+Packages: cmdk@1.1.1
 License IDs: MIT
-Sources: https://raw.githubusercontent.com/pacocoursey/next-themes/1f159cf9bac1e942048067fe544ba9a2c17f5e3c/license.md; node_modules/cmdk/LICENSE.md
+Sources: node_modules/cmdk/LICENSE.md
 Text SHA-256: b5acfd21b3b61508365224c40ec1b03ec71091248baaf989d4be916551e7d532
 
 MIT License
@@ -573,121 +473,6 @@ TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
 SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-Packages: d3-array@3.2.4
-License IDs: ISC
-Sources: node_modules/d3-array/LICENSE
-Text SHA-256: 3e6849627f74ff73c257a3ae1efb574015d94fc1035c05ec3c15805165efcbc4
-
-Copyright 2010-2023 Mike Bostock
-
-Permission to use, copy, modify, and/or distribute this software for any purpose
-with or without fee is hereby granted, provided that the above copyright notice
-and this permission notice appear in all copies.
-
-THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH
-REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF MERCHANTABILITY AND
-FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY SPECIAL, DIRECT,
-INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES WHATSOEVER RESULTING FROM LOSS
-OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER
-TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF
-THIS SOFTWARE.
-
-------------------------------------------------------------------------------
-Packages: d3-color@3.1.0, d3-shape@3.2.0, d3-time@3.1.0
-License IDs: ISC
-Sources: node_modules/d3-color/LICENSE; node_modules/d3-shape/LICENSE; node_modules/d3-time/LICENSE
-Text SHA-256: faa682e3e430941f958d26180458f5934a62f58dac4d70ccdd15608c15d0f884
-
-Copyright 2010-2022 Mike Bostock
-
-Permission to use, copy, modify, and/or distribute this software for any purpose
-with or without fee is hereby granted, provided that the above copyright notice
-and this permission notice appear in all copies.
-
-THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH
-REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF MERCHANTABILITY AND
-FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY SPECIAL, DIRECT,
-INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES WHATSOEVER RESULTING FROM LOSS
-OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER
-TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF
-THIS SOFTWARE.
-
-------------------------------------------------------------------------------
-Packages: d3-dispatch@3.0.1, d3-drag@3.0.0, d3-format@3.1.0, d3-interpolate@3.0.1, d3-scale@4.0.2, d3-selection@3.0.0, d3-time-format@4.1.0, d3-timer@3.0.1, d3-transition@3.0.1, d3-zoom@3.0.0
-License IDs: ISC
-Sources: node_modules/d3-dispatch/LICENSE; node_modules/d3-drag/LICENSE; node_modules/d3-format/LICENSE; node_modules/d3-interpolate/LICENSE; node_modules/d3-scale/LICENSE; node_modules/d3-selection/LICENSE; node_modules/d3-time-format/LICENSE; node_modules/d3-timer/LICENSE; node_modules/d3-transition/LICENSE; node_modules/d3-zoom/LICENSE
-Text SHA-256: e008c5e25a6be382593089c29bfabbc553c6378eee02895aec46ce396cc404ee
-
-Copyright 2010-2021 Mike Bostock
-
-Permission to use, copy, modify, and/or distribute this software for any purpose
-with or without fee is hereby granted, provided that the above copyright notice
-and this permission notice appear in all copies.
-
-THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH
-REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF MERCHANTABILITY AND
-FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY SPECIAL, DIRECT,
-INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES WHATSOEVER RESULTING FROM LOSS
-OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER
-TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF
-THIS SOFTWARE.
-
-------------------------------------------------------------------------------
-Packages: d3-ease@3.0.1
-License IDs: BSD-3-Clause
-Sources: node_modules/d3-ease/LICENSE
-Text SHA-256: b989d9085148d21ff64a75e14462aefa06b2589a55553b07b1460c70081c7d08
-
-Copyright 2010-2021 Mike Bostock
-Copyright 2001 Robert Penner
-All rights reserved.
-
-Redistribution and use in source and binary forms, with or without modification,
-are permitted provided that the following conditions are met:
-
-* Redistributions of source code must retain the above copyright notice, this
-  list of conditions and the following disclaimer.
-
-* Redistributions in binary form must reproduce the above copyright notice,
-  this list of conditions and the following disclaimer in the documentation
-  and/or other materials provided with the distribution.
-
-* Neither the name of the author nor the names of contributors may be used to
-  endorse or promote products derived from this software without specific prior
-  written permission.
-
-THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND
-ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
-WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
-DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT OWNER OR CONTRIBUTORS BE LIABLE FOR
-ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES
-(INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES;
-LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON
-ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
-(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
-SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
-
-------------------------------------------------------------------------------
-Packages: d3-path@3.1.0
-License IDs: ISC
-Sources: node_modules/d3-path/LICENSE
-Text SHA-256: a09b0d6d76e768fca2085fad05743ee81ddd11946bcda160a3cf5e1081a479aa
-
-Copyright 2015-2022 Mike Bostock
-
-Permission to use, copy, modify, and/or distribute this software for any purpose
-with or without fee is hereby granted, provided that the above copyright notice
-and this permission notice appear in all copies.
-
-THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH
-REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF MERCHANTABILITY AND
-FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY SPECIAL, DIRECT,
-INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES WHATSOEVER RESULTING FROM LOSS
-OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER
-TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF
-THIS SOFTWARE.
-
-------------------------------------------------------------------------------
 Packages: date-fns@3.6.0
 License IDs: MIT
 Sources: node_modules/date-fns/LICENSE.md
@@ -714,36 +499,6 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
-
-------------------------------------------------------------------------------
-Packages: decimal.js-light@2.5.1
-License IDs: MIT
-Sources: node_modules/decimal.js-light/LICENCE.md
-Text SHA-256: fc0397fbd5c128bec7edef4e8d3f45e15db5fd043cdd0a2edfc4f14d47fbc3e4
-
-The MIT Expat Licence.
-
-Copyright (c) 2020 Michael Mclaughlin
-
-Permission is hereby granted, free of charge, to any person obtaining
-a copy of this software and associated documentation files (the
-'Software'), to deal in the Software without restriction, including
-without limitation the rights to use, copy, modify, merge, publish,
-distribute, sublicense, and/or sell copies of the Software, and to
-permit persons to whom the Software is furnished to do so, subject to
-the following conditions:
-
-The above copyright notice and this permission notice shall be
-included in all copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED 'AS IS', WITHOUT WARRANTY OF ANY KIND,
-EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
-MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.
-IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
-CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT,
-TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
-SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
-
 
 ------------------------------------------------------------------------------
 Packages: decode-named-character-reference@1.2.0, hast-util-to-jsx-runtime@2.3.6, mdast-util-from-markdown@2.0.3, micromark-core-commonmark@2.0.3, micromark-factory-destination@2.0.1, micromark-factory-label@2.0.1, micromark-factory-space@2.0.1, micromark-factory-title@2.0.1, micromark-factory-whitespace@2.0.1, micromark-util-character@2.1.1, micromark-util-chunked@2.0.1, micromark-util-classify-character@2.0.1, micromark-util-combine-extensions@2.0.1, micromark-util-decode-numeric-character-reference@2.0.2, micromark-util-decode-string@2.0.1, micromark-util-html-tag-name@2.0.1, micromark-util-normalize-identifier@2.0.1, micromark-util-resolve-all@2.0.1, micromark-util-sanitize-uri@2.0.1, micromark-util-subtokenize@2.1.0, micromark@4.0.2, remark-rehype@11.1.2, vfile-message@4.0.3
@@ -861,34 +616,6 @@ TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
 SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-Packages: eventemitter3@4.0.7
-License IDs: MIT
-Sources: node_modules/eventemitter3/LICENSE
-Text SHA-256: 3aecc12b1cb28832b5f65ab64291de96568c3f236a74d646281b4491f7bcadbf
-
-The MIT License (MIT)
-
-Copyright (c) 2014 Arnout Kazemier
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
-
-------------------------------------------------------------------------------
 Packages: extend@3.0.2
 License IDs: MIT
 Sources: node_modules/extend/LICENSE
@@ -917,34 +644,6 @@ LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
 OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
 WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
-
-------------------------------------------------------------------------------
-Packages: fast-equals@5.2.2
-License IDs: MIT
-Sources: node_modules/fast-equals/LICENSE
-Text SHA-256: f70545fce49626ae2659adc8a526f2355c77afa2fb8b6ca1363090db8a14ef6f
-
-MIT License
-
-Copyright (c) 2017 Tony Quetano
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
 
 ------------------------------------------------------------------------------
 Packages: Feather Icons (Lucide lineage)
@@ -1047,26 +746,6 @@ The above copyright notice and this permission notice shall be included in all c
 THE SOFTWARE IS PROVIDED 'AS IS', WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-Packages: internmap@2.0.3
-License IDs: ISC
-Sources: node_modules/internmap/LICENSE
-Text SHA-256: 9ea8903938dab5f12c4572d60725069bec2d1b0dc3bcc210b09bae946a5ebb1f
-
-Copyright 2021 Mike Bostock
-
-Permission to use, copy, modify, and/or distribute this software for any purpose
-with or without fee is hereby granted, provided that the above copyright notice
-and this permission notice appear in all copies.
-
-THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH
-REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF MERCHANTABILITY AND
-FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY SPECIAL, DIRECT,
-INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES WHATSOEVER RESULTING FROM LOSS
-OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER
-TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF
-THIS SOFTWARE.
-
-------------------------------------------------------------------------------
 Packages: is-plain-obj@4.1.0
 License IDs: MIT
 Sources: node_modules/is-plain-obj/license
@@ -1081,60 +760,6 @@ Permission is hereby granted, free of charge, to any person obtaining a copy of 
 The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
 
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
-
-------------------------------------------------------------------------------
-Packages: lodash@4.17.21
-License IDs: MIT
-Sources: node_modules/lodash/LICENSE
-Text SHA-256: f71e8ed126b46346494aad5486874cd8f0aafe95092ed67d2e3cb6110f939abc
-
-Copyright OpenJS Foundation and other contributors <https://openjsf.org/>
-
-Based on Underscore.js, copyright Jeremy Ashkenas,
-DocumentCloud and Investigative Reporters & Editors <http://underscorejs.org/>
-
-This software consists of voluntary contributions made by many
-individuals. For exact contribution history, see the revision history
-available at https://github.com/lodash/lodash
-
-The following license applies to all parts of this software except as
-documented below:
-
-====
-
-Permission is hereby granted, free of charge, to any person obtaining
-a copy of this software and associated documentation files (the
-"Software"), to deal in the Software without restriction, including
-without limitation the rights to use, copy, modify, merge, publish,
-distribute, sublicense, and/or sell copies of the Software, and to
-permit persons to whom the Software is furnished to do so, subject to
-the following conditions:
-
-The above copyright notice and this permission notice shall be
-included in all copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
-EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
-MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
-NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE
-LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
-OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
-WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
-
-====
-
-Copyright and related rights for sample code are waived via CC0. Sample
-code is defined as all source code displayed within the prose of the
-documentation.
-
-CC0: http://creativecommons.org/publicdomain/zero/1.0/
-
-====
-
-Files located in the node_modules and vendor directories are externally
-maintained libraries used by this software which have their own
-licenses; we recommend you read them, as their terms may differ from the
-terms above.
 
 ------------------------------------------------------------------------------
 Packages: lucide-react@0.462.0
@@ -1233,34 +858,6 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-Packages: prop-types@15.8.1
-License IDs: MIT
-Sources: node_modules/prop-types/LICENSE
-Text SHA-256: f657f99d3fb9647db92628e96007aabb46e5f04f33e49999075aab8e250ca7ce
-
-MIT License
-
-Copyright (c) 2013-present, Facebook, Inc.
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
-
-------------------------------------------------------------------------------
 Packages: property-information@7.1.0
 License IDs: MIT
 Sources: node_modules/property-information/license
@@ -1318,9 +915,9 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ------------------------------------------------------------------------------
-Packages: react-dom@18.3.1, react-is@18.3.1, react@18.3.1, scheduler@0.23.2
+Packages: react-dom@18.3.1, react@18.3.1, scheduler@0.23.2
 License IDs: MIT
-Sources: node_modules/react-dom/LICENSE; node_modules/react-is/LICENSE; node_modules/react/LICENSE; node_modules/scheduler/LICENSE
+Sources: node_modules/react-dom/LICENSE; node_modules/react/LICENSE; node_modules/scheduler/LICENSE
 Text SHA-256: 52412d7bc7ce4157ea628bbaacb8829e0a9cb3c58f57f99176126bc8cf2bfc85
 
 MIT License
@@ -1433,92 +1030,6 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ------------------------------------------------------------------------------
-Packages: react-smooth@4.0.4
-License IDs: MIT
-Sources: node_modules/react-smooth/LICENSE
-Text SHA-256: 258fe95d585e52a42eb5bec05b103a78400532103c4d01f94bc4cfca59486540
-
-The MIT License (MIT)
-
-Copyright (c) 2016 recharts
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
-
-------------------------------------------------------------------------------
-Packages: recharts-scale@0.4.5
-License IDs: MIT
-Sources: node_modules/recharts-scale/LICENSE
-Text SHA-256: 9b0d4666d301c53eb4be4e2fec89e5589a7e5da450026153c27e34c2b3115921
-
-The MIT License (MIT)
-
-Copyright (c) 2015 Sen Yang
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
-
-
-------------------------------------------------------------------------------
-Packages: recharts@2.15.4
-License IDs: MIT
-Sources: node_modules/recharts/LICENSE
-Text SHA-256: 2d3aa48a8d1d3b93093680e8e68d3a64cfb590c3ade377ffcaefc69dac7c2ce5
-
-The MIT License (MIT)
-
-Copyright (c) 2015-present recharts
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
-
-
-------------------------------------------------------------------------------
 Packages: remark-parse@11.0.0
 License IDs: MIT
 Sources: node_modules/remark-parse/license
@@ -1575,34 +1086,6 @@ Text SHA-256: 1564074e13439397221ffd522e2e504d56561994a23d371aa5e3ad43e4f5423f
 MIT License
 
 Copyright (c) 2023 shadcn
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
-
-------------------------------------------------------------------------------
-Packages: sonner@1.7.4
-License IDs: MIT
-Sources: node_modules/sonner/LICENSE.md
-Text SHA-256: da9201378c36ffd81f51ad0b305f3f0981e90bc558789210ad65d1161eec3b7d
-
-MIT License
-
-Copyright (c) 2023 Emil Kowalski
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
@@ -1764,33 +1247,6 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-------------------------------------------------------------------------------
-Packages: tiny-invariant@1.3.3
-License IDs: MIT
-Sources: node_modules/tiny-invariant/LICENSE
-Text SHA-256: b1c501095de70182748cb8e8d97ac5577701a4ef3b755ba30d59fd87b24bdb0f
-
-MIT License
-
-Copyright (c) 2019 Alexander Reardon
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
 ------------------------------------------------------------------------------
 Packages: trim-lines@3.0.1
 License IDs: MIT
@@ -2006,9 +1462,9 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ------------------------------------------------------------------------------
-Packages: zustand@4.5.7, zustand@5.0.9
+Packages: zustand@5.0.9
 License IDs: MIT
-Sources: node_modules/@xyflow/react/node_modules/zustand/LICENSE; node_modules/zustand/LICENSE
+Sources: node_modules/zustand/LICENSE
 Text SHA-256: c1e6e266563517467b1bf874817d23e426f3149252bd7d42758cd697514b8417
 
 MIT License

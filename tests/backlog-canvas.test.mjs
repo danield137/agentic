@@ -30,9 +30,7 @@ Use **BRCGBC**: **Benchmark -> Red test -> Change/Fix -> Green test -> Benchmark
 const checkpoint = { kind: "checkpoint", taskId: "DEPLOY031" };
 const update = { kind: "update", taskId: "DEPLOY031", stage: "validating", step: "Running the regression test." };
 const headers = { "X-Backlog-Live": "1" };
-const canvasHeaders = { "X-Backlog-Canvas": "1" };
-const liveMarker = '<meta name="polr-canvas-live" content="1">';
-const fullPageMarker = '<meta name="polr-canvas-full-page" content="1">';
+const markdownHeaders = { "X-Polr-Markdown": "1" };
 const mountedBacklog = "# Full-page trial\n\n* (current) [ ] **M1:** Deploy\n  * [ ] **DEPLOY031:** Verify retries\n";
 const shippedEntry = new URL("../extensions/backlog-canvas/extension.mjs", import.meta.url);
 
@@ -41,43 +39,17 @@ const sdk = `export class CanvasError extends Error { constructor(code, message)
 export const createCanvas = (def) => def;
 export const joinSession = async (definition) => globalThis.captureBacklogDefinition(definition);`;
 
-async function fixtureEntry(root, head) {
+async function entryWithoutUi(root) {
     const source = new URL(".", shippedEntry);
     const target = join(root, "canvas");
     await mkdir(target);
     const runtime = (await readdir(source, { withFileTypes: true }))
         .filter((entry) => entry.isFile() && /\.(?:m?js|css)$/.test(entry.name));
     await Promise.all(runtime.map(({ name }) => copyFile(new URL(name, source), join(target, name))));
-    const entry = pathToFileURL(join(target, "extension.mjs"));
-    if (head === undefined) return entry;
-    const bundle = join(target, "backlog-ui");
-    const web = join(bundle, "web");
-    await mkdir(web, { recursive: true });
-    await writeFile(join(web, "index.html"), `<!doctype html><html><head>${head}</head><body>Backlog UI fixture</body></html>`);
-    await writeFile(join(bundle, "markdown-backlog.mjs"), `
-import { readFileSync } from "node:fs";
-import { basename } from "node:path";
-export class MarkdownBacklogError extends Error {}
-export const createMarkdownBacklog = (file) => ({ read() {
-    const source = readFileSync(file, "utf8");
-    if (source.startsWith("# Unsupported")) throw new MarkdownBacklogError("No supported backlog milestones found.");
-    return { fileName: basename(file), source };
-} });
-export const createMarkdownHandler = (backlog, { basePath }) => (req, res) => {
-    if (req.method !== "GET" || req.url !== basePath + "/__polr/markdown") return false;
-    res.setHeader("Content-Type", "application/json");
-    res.end(JSON.stringify(backlog.read()));
-    return true;
-};`);
-    return entry;
+    return pathToFileURL(join(target, "extension.mjs"));
 }
 
-function frameUrl(page, base) {
-    const src = page.match(/<iframe class="backlog-ui-frame"[^>]+src="([^"]+)"/)?.[1];
-    return src && new URL(src.replaceAll("&amp;", "&"), base);
-}
-
-async function setup(t, { head, shipped = false } = {}) {
+async function setup(t, { shipped = false } = {}) {
     const root = await mkdtemp(join(tmpdir(), "backlog-live-test-"));
     const priorHome = process.env.COPILOT_HOME;
     process.env.COPILOT_HOME = join(root, "copilot-home");
@@ -102,7 +74,7 @@ async function setup(t, { head, shipped = false } = {}) {
             await rm(root, { recursive: true, force: true });
         }
     });
-    const entryUrl = shipped ? shippedEntry : await fixtureEntry(root, head);
+    const entryUrl = shipped ? shippedEntry : await entryWithoutUi(root);
     async function open(sessionId, workingDirectory = project, file, beforeSnapshot) {
         let definition;
         const workspacePath = join(root, `session-${sessionId}`);
@@ -127,18 +99,12 @@ async function setup(t, { head, shipped = false } = {}) {
         cleanup.push(() => canvas.onClose(context));
         const live = new URL(url);
         live.searchParams.set("view", "live");
-        const response = await fetch(live);
-        const wrapper = await response.text();
-        const frame = frameUrl(wrapper, live);
-        const rendered = new URL(response.url);
-        const direct = rendered.searchParams.get("fullPage") === "1" ? rendered : undefined;
-        const ui = direct ?? frame;
-        const pane = ui && new URL("live-panel", ui);
-        const page = pane ? await fetch(pane).then((response) => response.text()) : wrapper;
+        const pane = live.pathname.endsWith("/") ? new URL("live-panel", url) : undefined;
+        const page = await fetch(pane ?? live).then((response) => response.text());
         const livePath = page.match(/data-live-url="([^"]+)"/)?.[1];
         const endpoint = livePath && new URL(livePath, url);
         return {
-            url, wrapper, frame, direct, pane, page, endpoint, canvas, context, tools,
+            url, pane, page, endpoint, canvas, context, tools,
             report: async (input, invocation = {}) => {
                 const result = await tools.report_backlog_task(input, { sessionId, ...invocation });
                 return typeof result === "string" ? JSON.parse(result) : result;
@@ -171,12 +137,16 @@ async function json(response, expected) {
     return actual.json();
 }
 
-function chooseFile(url, file, headers = canvasHeaders, origin = new URL(url).origin) {
+function chooseFile(url, file, headers = markdownHeaders, origin = new URL(url).origin) {
     return fetch(url, {
         method: "POST",
         headers: { "Content-Type": "application/json", Origin: origin, ...headers },
         body: JSON.stringify({ file }),
     });
+}
+
+function describeHost(ui) {
+    return json(fetch(new URL("host.json", ui), { headers: markdownHeaders }), 200);
 }
 
 test("Live history and real pause/resume acknowledgments survive re-opening", async (t) => {
@@ -344,78 +314,64 @@ test("legacy read-only details and session progress still work without the bundl
     assert.equal(await readFile(join(project, "simple.md"), "utf8"), simple);
 });
 
-test("a Live-only UI build owns the tabs and serves the Live pane for its selected file", async (t) => {
-    const { open, project } = await setup(t, { head: liveMarker });
-    const panel = await open("compatible", project, "backlog.md");
-    const initial = await fetch(panel.url).then((response) => response.text());
-    const frame = frameUrl(initial, panel.url);
-    assert.equal(frame.search, "?canvas=1");
-    assert.equal(panel.frame.pathname, frame.pathname);
-    assert.equal(panel.frame.search, "?canvas=1&view=live");
-    assert.doesNotMatch(initial + panel.wrapper, /class="backlog-tabs"/);
-    assert.match(panel.wrapper, /name="file" value="backlog.md"/);
-    assert.match(panel.wrapper, /view=details#backlog-source/);
-    assert.match(panel.wrapper, />Backlog details<\/a>/);
-    await status(fetch(new URL("backlog-details", frame)), 404);
-    await status(fetch(new URL("file", frame), { headers: canvasHeaders }), 404);
-    assert.match(await fetch(frame).then((response) => response.text()), /Backlog UI fixture/);
+test("the read-only view is still available when the adapter cannot open a file", async (t) => {
+    const { open, project } = await setup(t, { shipped: true });
+    await writeFile(join(project, "notes.md"), "# Notes\n\nThere are no milestones here.\n");
+    const panel = await open("unsupported", project, "notes.md");
+    const response = await fetch(panel.url, { redirect: "manual" });
+    assert.equal(response.status, 200);
+    const html = await response.text();
+    assert.match(html, /The backlog UI could not open this file/);
+    assert.match(html, /There are no milestones here/);
+    const [read] = panel.canvas.actions;
+    await assert.rejects(read.handler(panel.context), { code: "backlog_not_editable" });
+});
 
-    assert.equal(panel.pane.href, new URL("live-panel", frame).href);
-    assert.match(panel.page, /data-live-mode="active"/);
-    assert.doesNotMatch(panel.page, /<header\b|<nav\b|<footer\b|data-progress-url|<iframe\b/);
-    for (const asset of panel.page.matchAll(/(?:src|href)="([^"]+\.(?:js|css))"/g)) {
-        await status(fetch(new URL(asset[1], panel.pane)), 200);
-    }
-    assert.match(panel.page, /<script defer src="[^"]+\/live\.js"/);
-    assert.match(panel.page, /<link rel="stylesheet" href="[^"]+\/backlog\.css"/);
+test("the mounted host describes the file picker, Live tab, and Copilot theme", async (t) => {
+    const { open, project } = await setup(t, { shipped: true });
+    await mkdir(join(project, "docs"));
+    await writeFile(join(project, "backlog.md"), mountedBacklog);
+    await writeFile(join(project, "docs", "work.md"), mountedBacklog);
+    const panel = await open("described", project, "docs/work.md");
+    const description = new URL("host.json", panel.url);
 
-    const detailsUrl = new URL(panel.url);
-    detailsUrl.searchParams.set("view", "details");
-    const details = await fetch(detailsUrl).then((response) => response.text());
-    assert.match(details, /id="backlog-source"/);
-    assert.match(details, /id="completion-reports"/);
-    assert.match(details, />Open backlog UI<\/a>/);
-    assert.doesNotMatch(details, /<iframe\b/);
+    await json(fetch(description), 403);
+    await json(fetch(description, { headers: { ...markdownHeaders, Origin: "https://example.net" } }), 403);
+    await json(fetch(description, { headers: { ...markdownHeaders, "Sec-Fetch-Site": "cross-site" } }), 403);
+    const { label, changeFile, tabs, stylesheet } = await describeHost(panel.url);
+    assert.match(label, /^Backlog Canvas \d+\.\d+\.\d+/);
+    const { autoDetected, ...selection } = changeFile;
+    assert.deepEqual(selection, { url: "./file", current: "docs/work.md", explicit: true });
+    assert.match(autoDetected, /^backlog\.md$/i);
+    assert.deepEqual(tabs, [{ id: "live", name: "Live", url: "./live-panel" }]);
+    assert.equal(new URL(tabs[0].url, panel.url).href, panel.pane.href);
+    assert.equal(stylesheet, "./copilot-theme.css");
 
-    await panel.report(update);
-    const [row] = (await panel.snapshot()).active;
-    assert.equal(row.title, "M1 Deploy / Verify retries");
-    await status(panel.control(row, "pause"), 200);
-    assert.equal((await panel.report(checkpoint)).state, "pausing");
-
-    await status(fetch(panel.pane, { headers: { Origin: "https://example.net" } }), 403);
-    await status(fetch(panel.pane, { method: "POST" }), 405);
-    await status(fetch(`${panel.pane}?file=another.md`), 400);
-    await writeFile(join(project, "another.md"), source);
-    const changed = new URL(panel.url);
-    changed.searchParams.set("file", "another.md");
-    await status(fetch(changed), 200);
-    await status(fetch(panel.pane), 404);
-    await status(fetch(panel.endpoint, { headers }), 404);
+    const theme = await fetch(new URL(stylesheet, panel.url));
+    assert.equal(theme.status, 200);
+    assert.match(theme.headers.get("content-type"), /^text\/css\b/);
+    assert.equal(await theme.text(), await readFile(new URL("copilot-theme.css", shippedEntry), "utf8"));
 });
 
 test("the full-page UI opens directly and presents progress and completed reports inside Live", async (t) => {
-    const { open, project } = await setup(t, { head: `${liveMarker}${fullPageMarker}` });
+    const { open, project } = await setup(t, { shipped: true });
     await writeFile(join(project, "backlog.md"), mountedBacklog);
     const panel = await open("full-page", project, "backlog.md");
     const ui = new URL(panel.url);
-    assert.equal(ui.search, "?canvas=1&fullPage=1");
-    assert.equal(panel.direct.pathname, ui.pathname);
-    assert.equal(panel.direct.search, "?canvas=1&fullPage=1&view=live");
-    assert.equal(panel.frame, undefined);
+    assert.equal(ui.search, "");
+    assert.ok(ui.pathname.endsWith("/"));
     const native = await fetch(ui, { redirect: "manual" });
     assert.equal(native.status, 200);
     assert.equal(native.headers.get("location"), null);
     assert.equal(native.headers.get("cache-control"), "no-store");
     const app = await native.text();
-    assert.match(app, /<body>Backlog UI fixture<\/body>/);
-    assert.doesNotMatch(app + panel.wrapper, /PROJECT BACKLOG|data-progress-url|backlog-ui-frame|class="backlog-tabs"|Backlog Canvas/);
+    assert.doesNotMatch(app, /PROJECT BACKLOG|data-progress-url|backlog-ui-frame|class="backlog-tabs"|Backlog Canvas/);
     assert.match(panel.page, /data-live-mode="active"/);
     assert.match(panel.page, /<details class="live-detail" data-live-completed>\s+<summary>Completed \(0\)<\/summary>/);
     assert.match(panel.page, /data-compact-progress hidden/);
     assert.doesNotMatch(panel.page, /Backlog details/);
     const fileApi = new URL("__polr/markdown", ui);
-    assert.deepEqual(await json(fetch(fileApi), 200), { fileName: "backlog.md", source: mountedBacklog });
+    assert.equal((await json(fetch(fileApi, { headers: markdownHeaders }), 200)).source, mountedBacklog);
     const entry = new URL("..", ui);
     entry.pathname = entry.pathname.slice(0, -1);
     entry.searchParams.set("file", "missing.md");
@@ -424,7 +380,7 @@ test("the full-page UI opens directly and presents progress and completed report
     await status(fetch(new URL("backlog-details", ui)), 404);
     entry.searchParams.set("view", "live");
     const deepLink = await fetch(entry);
-    assert.equal(deepLink.url, panel.direct.href);
+    assert.equal(deepLink.url, `${ui.href}?view=live`);
     await deepLink.text();
 
     const progress = new URL(panel.page.match(/data-progress-url="([^"]+)"/)[1], ui);
@@ -460,25 +416,21 @@ test("the full-page UI opens directly and presents progress and completed report
 });
 
 test("the full-page filename menu validates selection before rotating the mount", async (t) => {
-    const { open, project } = await setup(t, { head: `${liveMarker}${fullPageMarker}` });
+    const { open, project } = await setup(t, { shipped: true });
+    await writeFile(join(project, "backlog.md"), mountedBacklog);
     const panel = await open("file-menu", project, "backlog.md");
     const ui = new URL(panel.url);
-    const file = new URL("file", ui);
+    const info = await describeHost(ui);
+    const file = new URL(info.changeFile.url, ui);
     const fileApi = new URL("__polr/markdown", ui);
-    const info = await json(fetch(file, { headers: canvasHeaders }), 200);
-    assert.equal(info.current, "backlog.md");
-    assert.equal(info.explicit, true);
-    assert.match(info.autoDetected, /^backlog\.md$/i);
-    assert.match(info.canvasVersion, /^\d+\.\d+\.\d+/);
-    await json(fetch(file), 403);
-    await json(fetch(file, { headers: { ...canvasHeaders, Origin: "https://example.net" } }), 403);
+    await json(fetch(file, { headers: markdownHeaders }), 405);
     await json(chooseFile(file, "missing.md", {}), 403);
-    await json(chooseFile(file, "missing.md", canvasHeaders, "https://example.net"), 403);
+    await json(chooseFile(file, "missing.md", markdownHeaders, "https://example.net"), 403);
     await json(fetch(file, {
-        method: "POST", headers: { ...canvasHeaders, "Content-Type": "application/json" }, body: "{}",
+        method: "POST", headers: { ...markdownHeaders, "Content-Type": "application/json" }, body: "{}",
     }), 403);
     await json(fetch(file, {
-        method: "POST", headers: { ...canvasHeaders, Origin: file.origin, "Content-Type": "text/plain" }, body: "{}",
+        method: "POST", headers: { ...markdownHeaders, Origin: file.origin, "Content-Type": "text/plain" }, body: "{}",
     }), 403);
     await json(chooseFile(`${file}?file=other.md`, "other.md"), 400);
     await json(chooseFile(file, null), 400);
@@ -486,39 +438,40 @@ test("the full-page filename menu validates selection before rotating the mount"
     await json(chooseFile(file, "../outside.md"), 422);
     await writeFile(join(project, "unsupported.md"), "# Unsupported backlog\n");
     assert.match((await json(chooseFile(file, "unsupported.md"), 422)).error, /No supported backlog milestones/);
-    assert.deepEqual(await json(fetch(file, { headers: canvasHeaders }), 200), info);
-    assert.equal((await json(fetch(fileApi), 200)).fileName, "backlog.md");
+    assert.deepEqual(await describeHost(ui), info);
+    assert.equal((await json(fetch(fileApi, { headers: markdownHeaders }), 200)).fileName, "backlog.md");
     await status(fetch(panel.pane), 200);
 
     await writeFile(join(project, "other.md"), mountedBacklog.replace("Verify retries", "Review timeouts"));
     const switched = await json(chooseFile(file, "other.md"), 200);
     const otherUi = new URL(switched.url, ui);
     assert.equal(otherUi.origin, ui.origin);
-    assert.equal(otherUi.search, "?canvas=1&fullPage=1");
+    assert.equal(otherUi.search, "");
+    assert.ok(otherUi.pathname.endsWith("/"));
     assert.notEqual(otherUi.pathname, ui.pathname);
     const [read] = panel.canvas.actions;
     assert.equal((await read.handler(panel.context)).file, "other.md");
     const reopened = await panel.canvas.open(panel.context);
     assert.equal(reopened.url, otherUi.href);
     await status(fetch(reopened.url, { redirect: "manual" }), 200);
-    assert.match((await json(fetch(new URL("__polr/markdown", otherUi)), 200)).source, /Review timeouts/);
-    for (const old of [ui, file, fileApi, panel.pane, panel.endpoint, new URL("progress", ui)]) {
-        await status(fetch(old, { headers: { ...headers, ...canvasHeaders }, redirect: "manual" }), 404);
+    assert.match((await json(fetch(new URL("__polr/markdown", otherUi), { headers: markdownHeaders }), 200)).source, /Review timeouts/);
+    for (const old of [ui, file, fileApi, panel.pane, panel.endpoint, new URL("progress", ui), new URL("host.json", ui)]) {
+        await status(fetch(old, { headers: { ...headers, ...markdownHeaders }, redirect: "manual" }), 404);
     }
     await json(chooseFile(file, "backlog.md"), 404);
 
     const otherFile = new URL("file", otherUi);
     const reset = new URL((await json(chooseFile(otherFile, ""), 200)).url, ui);
     assert.notEqual(reset.pathname, otherUi.pathname);
-    const auto = await json(fetch(new URL("file", reset), { headers: canvasHeaders }), 200);
+    const { changeFile: auto } = await describeHost(reset);
     assert.equal(auto.current, auto.autoDetected);
     assert.equal(auto.explicit, false);
     const again = new URL((await json(chooseFile(new URL("file", reset), "other.md"), 200)).url, ui);
     await rm(join(project, "backlog.md"));
     const againFile = new URL("file", again);
-    assert.equal((await json(fetch(againFile, { headers: canvasHeaders }), 200)).autoDetected, null);
+    assert.equal((await describeHost(again)).changeFile.autoDetected, null);
     await json(chooseFile(againFile, ""), 404);
-    assert.equal((await json(fetch(againFile, { headers: canvasHeaders }), 200)).current, "other.md");
+    assert.equal((await describeHost(again)).changeFile.current, "other.md");
     await rm(join(project, "other.md"));
     const missing = await panel.canvas.open(panel.context);
     const fallback = await fetch(missing.url, { redirect: "manual" });
@@ -528,7 +481,8 @@ test("the full-page filename menu validates selection before rotating the mount"
 });
 
 test("an overlapping file switch gets 409 while the old mount still serves the current file", async (t) => {
-    const { open, project } = await setup(t, { head: `${liveMarker}${fullPageMarker}` });
+    const { open, project } = await setup(t, { shipped: true });
+    await writeFile(join(project, "backlog.md"), mountedBacklog);
     const entered = Promise.withResolvers();
     const release = Promise.withResolvers();
     let hold = false;
@@ -545,58 +499,55 @@ test("an overlapping file switch gets 409 while the old mount still serves the c
     try {
         await Promise.race([entered.promise, pending.then((response) => assert.fail(`File switch returned ${response.status} before locking`))]);
         await json(chooseFile(file, "backlog.md"), 409);
-        assert.equal((await json(fetch(new URL("__polr/markdown", panel.url)), 200)).fileName, "backlog.md");
+        assert.equal((await json(fetch(new URL("__polr/markdown", panel.url), { headers: markdownHeaders }), 200)).fileName, "backlog.md");
     } finally {
         release.resolve();
     }
     const next = new URL((await json(pending, 200)).url, panel.url);
-    assert.equal((await json(fetch(new URL("file", next), { headers: canvasHeaders }), 200)).current, "other.md");
+    assert.equal((await describeHost(next)).changeFile.current, "other.md");
 });
 
-test("the full-page ADR endpoint returns only linked, contained Markdown as JSON", async (t) => {
-    const { open, project, root } = await setup(t, { head: `${liveMarker}${fullPageMarker}` });
+test("the adapter reads only linked ADRs within the workspace root", async (t) => {
+    const { open, project, root } = await setup(t, { shipped: true });
     const docs = join(project, "docs");
     const adr = "# Retry decision\n\nRetain raw **Markdown**.\n";
     await mkdir(join(docs, "adr"), { recursive: true });
     await writeFile(join(docs, "adr", "retry decision.md"), adr);
     await writeFile(join(docs, "adr", "unlinked.md"), "# Unlinked\n");
+    await writeFile(join(project, "decision(root).md"), "# Shared root decision\n");
     await writeFile(join(root, "outside.md"), "# Outside workspace\n");
     await symlink(join(root, "outside.md"), join(docs, "adr", "redirected.md"));
     await writeFile(join(docs, "work.md"), mountedBacklog +
         "    * ADR: [Retry decision](adr/retry%20decision.md)\n" +
+        "    * ADR: [Shared root decision](../decision%28root%29.md)\n" +
         "    * ADR: [Missing decision](adr/missing.md)\n" +
         "    * ADR: [Outside workspace](../../outside.md)\n" +
         "    * ADR: [Redirected](adr/redirected.md)\n");
     const panel = await open("linked-adr", project, "docs/work.md");
-    const url = (destination) => new URL(`adr/${encodeURIComponent(destination)}`, panel.url);
+    const url = (destination, mount = panel.url) => {
+        const endpoint = new URL("__polr/markdown/adr", mount);
+        endpoint.searchParams.set("destination", destination);
+        return endpoint;
+    };
     const linked = url("adr/retry%20decision.md");
     await json(fetch(linked), 403);
-    await json(fetch(linked, { headers: { ...canvasHeaders, Origin: "https://example.net" } }), 403);
-    assert.deepEqual(await json(fetch(linked, { headers: canvasHeaders }), 200), {
+    await json(fetch(linked, { headers: { ...markdownHeaders, Origin: "https://example.net" } }), 403);
+    assert.deepEqual(await json(fetch(linked, { headers: markdownHeaders }), 200), {
         label: "Retry decision", name: "docs/adr/retry decision.md", source: adr,
     });
-    await json(fetch(url("adr/unlinked.md"), { headers: canvasHeaders }), 404);
-    await json(fetch(url("adr/missing.md"), { headers: canvasHeaders }), 404);
-    await json(fetch(url("../../outside.md"), { headers: canvasHeaders }), 422);
-    await json(fetch(url("adr/redirected.md"), { headers: canvasHeaders }), 422);
+    assert.deepEqual(await json(fetch(url("../decision%28root%29.md"), { headers: markdownHeaders }), 200), {
+        label: "Shared root decision", name: "decision(root).md", source: "# Shared root decision\n",
+    });
+    await json(fetch(url("adr/unlinked.md"), { headers: markdownHeaders }), 404);
+    await json(fetch(url("adr/missing.md"), { headers: markdownHeaders }), 404);
+    await json(fetch(url("../../outside.md"), { headers: markdownHeaders }), 422);
+    await json(fetch(url("adr/redirected.md"), { headers: markdownHeaders }), 422);
+    await status(fetch(new URL(`adr/${encodeURIComponent("adr/retry%20decision.md")}`, panel.url), { headers: markdownHeaders }), 404);
+    await writeFile(join(project, "backlog.md"), mountedBacklog);
     const next = await json(chooseFile(new URL("file", panel.url), "backlog.md"), 200);
-    await json(fetch(linked, { headers: canvasHeaders }), 404);
-    const newAdr = new URL(`adr/${encodeURIComponent("adr/retry%20decision.md")}`, new URL(next.url, panel.url));
-    await json(fetch(newAdr, { headers: canvasHeaders }), 404);
-});
-
-test("an older UI mount keeps its existing URL and standalone Live view", async (t) => {
-    const { open } = await setup(t, { head: `${fullPageMarker}<!-- ${liveMarker} -->` });
-    const panel = await open("legacy-polr");
-    const initial = await fetch(panel.url).then((response) => response.text());
-    const frame = frameUrl(initial, panel.url);
-    assert.equal(frame.search, "");
-    assert.match(initial, /class="backlog-tabs"/);
-    assert.match(panel.page, /aria-current="page">Live<\/a>/);
-    assert.doesNotMatch(panel.page, /<iframe\b/);
-    await status(fetch(new URL("live-panel", frame)), 404);
-    await status(fetch(new URL("backlog-details", frame)), 404);
-    await status(fetch(new URL("file", frame), { headers: canvasHeaders }), 404);
+    await status(fetch(linked, { headers: markdownHeaders }), 404);
+    const newAdr = url("adr/retry%20decision.md", new URL(next.url, panel.url));
+    await json(fetch(newAdr, { headers: markdownHeaders }), 404);
 });
 
 test("every canvas file is below the repo-folder install size limit", async () => {
@@ -617,12 +568,12 @@ test("the shipped backlog UI opens full-page with Live and the real Markdown ada
     await writeFile(join(project, "backlog.md"), mountedBacklog);
     const panel = await open("shipped", project, "backlog.md");
     const ui = new URL(panel.url);
-    assert.equal(ui.search, "?canvas=1&fullPage=1");
+    assert.equal(ui.search, "");
+    assert.ok(ui.pathname.endsWith("/"));
     const response = await fetch(ui, { redirect: "manual" });
     assert.equal(response.status, 200);
     const html = await response.text();
-    assert.ok(html.includes(liveMarker) && html.includes(fullPageMarker));
-    assert.doesNotMatch(html, /class="backlog-ui-frame"/);
+    assert.doesNotMatch(html, /polr-canvas-(?:live|full-page)|class="backlog-ui-frame"/);
     assert.match(panel.page, /data-live-mode="active"/);
     await status(fetch(new URL("brand/polr-icon.png", ui)), 404);
     for (const [, asset] of html.matchAll(/(?:src|href)="(\.\/assets\/[^"]+)"/g)) {
@@ -630,7 +581,7 @@ test("the shipped backlog UI opens full-page with Live and the real Markdown ada
     }
 
     const endpoint = new URL("__polr/markdown", ui);
-    const snapshot = await json(fetch(endpoint, { headers: { "X-Polr-Markdown": "1" } }), 200);
+    const snapshot = await json(fetch(endpoint, { headers: markdownHeaders }), 200);
     const [read, edit] = panel.canvas.actions;
     const backlog = await read.handler(panel.context);
     assert.equal(backlog.file, "backlog.md");
@@ -638,9 +589,17 @@ test("the shipped backlog UI opens full-page with Live and the real Markdown ada
     assert.equal(snapshot.source, mountedBacklog);
     const input = {
         ...panel.context,
-        input: { file: "backlog.md", revision: backlog.revision, edit: { kind: "update", id: update.taskId, completed: true } },
+        input: { file: backlog.file, revision: backlog.revision, edit: { kind: "update", id: update.taskId, title: "Verify revision checks" } },
     };
-    await edit.handler(input);
+    const renamed = await edit.handler(input);
     await assert.rejects(edit.handler(input), { code: "backlog_stale" });
-    assert.equal(await readFile(join(project, "backlog.md"), "utf8"), mountedBacklog.replace("[ ] **DEPLOY031:**", "[x] **DEPLOY031:**"));
+    const complete = () => fetch(endpoint, {
+        method: "PATCH",
+        headers: { ...markdownHeaders, Origin: ui.origin, "Content-Type": "application/json" },
+        body: JSON.stringify({ revision: renamed.revision, edit: { kind: "update", id: update.taskId, completed: true } }),
+    });
+    const source = mountedBacklog.replace("[ ] **DEPLOY031:** Verify retries", "[x] **DEPLOY031:** Verify revision checks");
+    assert.equal((await json(complete(), 200)).source, source);
+    await json(complete(), 409);
+    assert.equal(await readFile(join(project, "backlog.md"), "utf8"), source);
 });

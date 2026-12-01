@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { createServer } from "node:http";
-import { dirname, isAbsolute, relative, resolve } from "node:path";
+import { isAbsolute } from "node:path";
 import { CanvasError, createCanvas, joinSession } from "@microsoft/copilot-sdk/extension";
 import { editInput, loadBacklogUi, mountBacklogUi } from "./backlog-ui.mjs";
 import { backlogTasks, findBacklog, parseBacklog, readAdr } from "./backlog.mjs";
@@ -19,10 +19,11 @@ async function loadBundledUi() {
     }
 }
 
-const [stylesheet, clientScript, liveScript, backlogUi] = await Promise.all([
+const [stylesheet, clientScript, liveScript, copilotTheme, backlogUi] = await Promise.all([
     readFile(new URL("./backlog.css", import.meta.url), "utf8"),
     readFile(new URL("./canvas.js", import.meta.url), "utf8"),
     readFile(new URL("./live.js", import.meta.url), "utf8"),
+    readFile(new URL("./copilot-theme.css", import.meta.url), "utf8"),
     loadBundledUi(),
 ]);
 const servers = new Map();
@@ -111,44 +112,37 @@ async function loadView(context, selection) {
 }
 
 function uiPageUrl(mount, mode) {
-    if (!mount) return undefined;
-    if (!backlogUi.canvasLive) return `${mount.basePath}/`;
-    const params = new URLSearchParams({ canvas: "1" });
-    if (backlogUi.canvasFullPage) params.set("fullPage", "1");
-    if (mode === "live") params.set("view", "live");
-    return `${mount.basePath}/?${params}`;
+    return `${mount.basePath}/${mode === "live" ? "?view=live" : ""}`;
 }
 
 function openedCanvasUrl({ context, origin }) {
     const { mount, selection } = context.view;
-    if (mount && backlogUi.canvasFullPage) return new URL(uiPageUrl(mount), origin).href;
+    if (mount) return new URL(uiPageUrl(mount), origin).href;
     const entry = new URL(context.route, origin);
     if (selection) entry.searchParams.set("file", selection);
     return entry.href;
 }
 
-function serveFullPage(res, mount, mode) {
+function redirectToUi(res, mount, mode) {
     if (mode === "details") return send(res, 404, "text/plain", "Backlog details moved into the backlog UI.");
     res.setHeader("Location", uiPageUrl(mount, mode));
     return send(res, 302, "text/plain", "");
 }
 
 async function servePage(res, context, selection, mode) {
-    const currentMount = backlogUi?.canvasFullPage && context.view?.mount;
+    const currentMount = context.view?.mount;
     if (context.switchingFile || (currentMount && context.selecting)) {
         return send(res, 409, "text/plain", "A backlog file switch is already in progress.");
     }
-    if (currentMount) return serveFullPage(res, currentMount, mode);
+    if (currentMount) return redirectToUi(res, currentMount, mode);
     const view = await loadView(context, selection);
     if (view !== context.view) return send(res, 409, "text/plain", "The selected backlog changed. Refresh the canvas.");
-    if (view.mount && backlogUi.canvasFullPage) return serveFullPage(res, view.mount, mode);
+    if (view.mount) return redirectToUi(res, view.mount, mode);
     return send(res, view.status, "text/html", renderPage(context.route, {
         backlog: view.backlog,
         selection,
         error: view.error,
         notice: view.notice ?? (view.backlog && !backlogUi ? "The backlog UI is unavailable. Showing read-only backlog details." : undefined),
-        uiUrl: uiPageUrl(view.mount, mode),
-        uiLive: Boolean(view.mount && backlogUi.canvasLive),
         liveUrl: view.live?.route,
         details: mode === "details",
         live: mode === "live",
@@ -203,7 +197,9 @@ async function serveProgress(res, sessionId, assertSelected = () => {}) {
 async function serveBacklogUi(req, res, target, mount) {
     if (mount.handle(req, res)) return;
     if (req.method !== "GET") return send(res, 405, "text/plain", "Unsupported backlog UI request.");
-    const asset = await backlogUi.asset(target.pathname.slice(mount.basePath.length + 1));
+    const path = target.pathname.slice(mount.basePath.length + 1);
+    if (path === "copilot-theme.css") return send(res, 200, "text/css", copilotTheme);
+    const asset = await backlogUi.asset(path);
     if (!asset) return send(res, 404, "text/plain", "Backlog UI asset not found.");
     return send(res, 200, asset.type, asset.body);
 }
@@ -272,8 +268,7 @@ async function serveMountPage(req, res, target, origin, context, view, page) {
     try {
         await mountedBacklog(context, view);
         if (page === "progress") return await serveProgress(res, context.sessionId, () => assertCurrentMount(context, view));
-        const progressUrl = backlogUi.canvasFullPage ? `${view.mount.basePath}/progress` : undefined;
-        return send(res, 200, "text/html", renderLivePanel(context.route, view.live.route, progressUrl));
+        return send(res, 200, "text/html", renderLivePanel(context.route, view.live.route, `${view.mount.basePath}/progress`));
     } catch (error) {
         if (!(error instanceof LiveError)) throw error;
         return send(res, error.status, "text/plain", error.message);
@@ -293,7 +288,7 @@ async function findCanvasBacklog(directory, selection) {
     }
 }
 
-async function fileMenu(context, view) {
+async function hostDescription(context, view) {
     const backlog = await mountedBacklog(context, view);
     let autoDetected = null;
     try {
@@ -302,8 +297,12 @@ async function fileMenu(context, view) {
         if (!(error instanceof LiveError) || error.status !== 422) throw error;
         process.stderr.write("Auto-detected backlog could not be opened.\n");
     }
-    assertCurrentMount(context, view);
-    return { current: backlog.name, explicit: Boolean(context.view.selection), autoDetected, canvasVersion };
+    return {
+        label: `Backlog Canvas ${canvasVersion}`,
+        changeFile: { url: "./file", current: backlog.name, explicit: Boolean(context.view.selection), autoDetected },
+        tabs: [{ id: "live", name: "Live", url: "./live-panel" }],
+        stylesheet: "./copilot-theme.css",
+    };
 }
 
 async function switchFile(req, origin, context, view) {
@@ -328,35 +327,21 @@ async function switchFile(req, origin, context, view) {
     }
 }
 
-async function mountedAdr(context, view, token) {
-    const backlog = await mountedBacklog(context, view);
-    const adr = linkedAdr(backlog, token);
-    if (!adr) throw new LiveError(404, "This decision record is not linked from the current backlog.");
-    let file;
-    try {
-        file = await readAdr(backlog.root, backlog.name, adr.destination);
-    } catch (error) {
-        throw new LiveError(...adrReadFailure(error));
-    }
-    assertCurrentMount(context, view);
-    const name = relative(backlog.root, resolve(backlog.root, dirname(backlog.name), file.name));
-    return { label: adr.label, name, source: file.source };
-}
-
-async function serveMountData(req, res, target, origin, context, view, page) {
-    if (!isCanvasOrigin(req, origin) || req.headers["x-backlog-canvas"] !== "1") {
+async function serveHostRequest(req, res, target, origin, context, view, page) {
+    const fetchSite = req.headers["sec-fetch-site"];
+    if (!isCanvasOrigin(req, origin) || req.headers["x-polr-markdown"] !== "1" ||
+        (fetchSite !== undefined && fetchSite !== "same-origin")) {
         return sendJson(res, 403, { error: "Only the local canvas can access this backlog." });
     }
-    const fileRoute = page === "file";
-    if (target.search) return sendJson(res, fileRoute ? 400 : 422, { error: "This endpoint does not accept query parameters." });
-    const switching = req.method === "POST" && fileRoute;
-    if (!switching && req.method !== "GET") {
-        res.setHeader("Allow", fileRoute ? "GET, POST" : "GET");
-        return sendJson(res, 405, { error: "Unsupported backlog request method." });
+    const switching = page === "file";
+    const method = switching ? "POST" : "GET";
+    if (req.method !== method) {
+        res.setHeader("Allow", method);
+        return sendJson(res, 405, { error: `Use ${method} for this endpoint.` });
     }
+    if (target.search) return sendJson(res, 400, { error: "This endpoint does not accept query parameters." });
     try {
-        const result = switching ? await switchFile(req, origin, context, view)
-            : fileRoute ? await fileMenu(context, view) : await mountedAdr(context, view, page.slice("adr/".length));
+        const result = switching ? await switchFile(req, origin, context, view) : await hostDescription(context, view);
         if (!switching) assertCurrentMount(context, view);
         return sendJson(res, 200, result);
     } catch (error) {
@@ -364,7 +349,7 @@ async function serveMountData(req, res, target, origin, context, view, page) {
             if (error.status === 413) res.setHeader("Connection", "close");
             return sendJson(res, error.status === 413 ? 400 : error.status, { error: error.message });
         }
-        process.stderr.write(`Backlog file request failed: ${error.code ?? error.name}\n`);
+        process.stderr.write(`Backlog host request failed: ${error.code ?? error.name}\n`);
         return sendJson(res, 500, { error: "Could not read the requested backlog content." });
     }
 }
@@ -413,16 +398,15 @@ async function serveRequest(req, res, authority, context) {
     const mount = view?.mount;
     if (mount && target.pathname.startsWith(`${mount.basePath}/`)) {
         const page = target.pathname.slice(mount.basePath.length + 1);
-        if ((page === "live-panel" && backlogUi.canvasLive) || (page === "progress" && backlogUi.canvasFullPage)) {
+        if (page === "live-panel" || page === "progress") {
             return serveMountPage(req, res, target, origin, context, view, page);
         }
-        if (backlogUi.canvasFullPage && (page === "file" || page.startsWith("adr/"))) {
-            return serveMountData(req, res, target, origin, context, view, page);
+        if (page === "host.json" || page === "file") {
+            return serveHostRequest(req, res, target, origin, context, view, page);
         }
         return serveBacklogUi(req, res, target, mount);
     }
-    if (backlogUi?.canvasFullPage && target.pathname.startsWith(`${route}/`) &&
-        /^[^/]+\/(?:file|adr\/[^/]+)$/.test(target.pathname.slice(route.length + 1))) {
+    if (target.pathname.startsWith(`${route}/`) && /^[^/]+\/(?:host\.json|file)$/.test(target.pathname.slice(route.length + 1))) {
         return sendJson(res, 404, { error: "This backlog mount is no longer available." });
     }
     const live = view?.live;
@@ -495,7 +479,7 @@ async function openCanvas(ctx) {
     if (!context.view || context.selecting || context.switchingFile) {
         throw new CanvasError("backlog_stale", "The selected backlog is changing. Reopen the canvas.");
     }
-    if (existing && backlogUi?.canvasFullPage) {
+    if (existing && backlogUi) {
         const view = await loadView(context, context.view.selection);
         if (context.selecting || view !== context.view) {
             throw new CanvasError("backlog_stale", "The selected backlog is changing. Reopen the canvas.");

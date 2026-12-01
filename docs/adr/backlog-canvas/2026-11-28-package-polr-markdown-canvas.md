@@ -43,8 +43,8 @@ The provider serves the selected workspace-relative Markdown file on a
 loopback capability path. The browser and named actions share the
 revision-checked adapter. The call shape stays the same: open `backlog-canvas`
 with `{"file":"docs/backlog.md"}`, call `read_backlog`, then pass its `file` and
-`revision` to `edit_backlog` with one named edit. Older, missing, or unusable
-bundles still use the existing fallbacks.
+`revision` to `edit_backlog` with one named edit. Missing or unusable
+bundles still use the read-only fallback.
 
 ### Before and After
 
@@ -88,8 +88,9 @@ flowchart LR
 
 Review the exact shipped bytes and their notices before release. Open a
 disposable backlog with the shipped UI, check the views and Live, and
-confirm a named edit and stale rejection. Test older and absent embeds in
-separate fixtures. The package needs neither a source checkout nor credentials.
+confirm a named edit and stale rejection. Test missing bundles and
+unsupported files separately. The package needs neither a source checkout
+nor credentials.
 
 ## Pros and Cons of the Options
 

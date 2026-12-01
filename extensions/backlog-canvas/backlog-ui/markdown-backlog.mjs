@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
-import { realpathSync, statSync, openSync, constants, fstatSync, readFileSync, closeSync, accessSync, mkdtempSync, renameSync, rmSync, rmdirSync, writeFileSync, chmodSync, fsyncSync } from "node:fs";
-import { isAbsolute, extname, basename, join, dirname } from "node:path";
+import { realpathSync, statSync, lstatSync, openSync, constants, fstatSync, closeSync, accessSync, mkdtempSync, renameSync, rmSync, rmdirSync, readSync, writeFileSync, chmodSync, fsyncSync } from "node:fs";
+import { isAbsolute, extname, basename, join, dirname, relative, sep, resolve } from "node:path";
 var util;
 (function(util2) {
   util2.assertEqual = (_) => {
@@ -6235,10 +6235,10 @@ function resolveAll(constructs2, events, context) {
   const called = [];
   let index2 = -1;
   while (++index2 < constructs2.length) {
-    const resolve = constructs2[index2].resolveAll;
-    if (resolve && !called.includes(resolve)) {
-      events = resolve(events, context);
-      called.push(resolve);
+    const resolve2 = constructs2[index2].resolveAll;
+    if (resolve2 && !called.includes(resolve2)) {
+      events = resolve2(events, context);
+      called.push(resolve2);
     }
   }
   return events;
@@ -10761,6 +10761,7 @@ function editBacklogSource(backlog, edit) {
   return backlog.bom + updated;
 }
 const MARKDOWN_ENDPOINT = "/__polr/markdown";
+const MARKDOWN_ADR_ENDPOINT = `${MARKDOWN_ENDPOINT}/adr`;
 const MARKDOWN_REQUEST_HEADER = "x-polr-markdown";
 const MAX_FILE_BYTES = 1024 * 1024;
 const MAX_REQUEST_BYTES = 16 * 1024;
@@ -10775,25 +10776,42 @@ const decoder = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
 function staleFile() {
   return new MarkdownBacklogError(409, "The backlog changed on disk. Reload the file before editing.");
 }
-function readFile(path) {
+function sameFile(first, second) {
+  return first.dev === second.dev && first.ino === second.ino;
+}
+function readBytes(fd, size) {
+  const buffer = Buffer.alloc(size + 1);
+  let length = 0;
+  while (length < buffer.length) {
+    const bytes = readSync(fd, buffer, length, buffer.length - length, length);
+    if (!bytes) break;
+    length += bytes;
+  }
+  return buffer.subarray(0, length);
+}
+function readFile(path, subject = "backlog", expected) {
   const fd = openSync(path, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
   try {
     const stat = fstatSync(fd, { bigint: true });
     if (!stat.isFile() || stat.nlink !== 1n) throw new MarkdownBacklogError(422, "Select a regular Markdown file, not a link.");
-    if (stat.size > MAX_FILE_BYTES) throw new MarkdownBacklogError(413, "The backlog must be no larger than 1 MiB.");
-    const bytes = readFileSync(fd);
+    if (expected && !sameFile(expected, stat)) throw new MarkdownBacklogError(409, "The linked file changed while opening.");
+    if (stat.size > MAX_FILE_BYTES) throw new MarkdownBacklogError(413, `The ${subject} must be no larger than 1 MiB.`);
+    const bytes = readBytes(fd, Number(stat.size));
     const after = fstatSync(fd, { bigint: true });
-    if (after.size !== stat.size || after.mtimeNs !== stat.mtimeNs || after.ctimeNs !== stat.ctimeNs) throw staleFile();
+    if (bytes.length !== Number(stat.size) || after.size !== stat.size || after.mtimeNs !== stat.mtimeNs || after.ctimeNs !== stat.ctimeNs) {
+      if (subject === "ADR") throw new MarkdownBacklogError(409, "The linked file changed while reading.");
+      throw staleFile();
+    }
     return { bytes, stat, revision: createHash("sha256").update(bytes).digest("hex") };
   } finally {
     closeSync(fd);
   }
 }
-function decodeFile(bytes) {
+function decodeFile(bytes, subject = "backlog") {
   try {
     return decoder.decode(bytes);
   } catch {
-    throw new MarkdownBacklogError(422, "The backlog must be encoded as UTF-8.");
+    throw new MarkdownBacklogError(422, `The ${subject} must be encoded as UTF-8.`);
   }
 }
 function writeCandidate(path, bytes, mode) {
@@ -10820,30 +10838,71 @@ function replaceFile(path, bytes, original) {
     rmdirSync(temporaryDirectory);
   }
 }
-function fileCall(operation) {
+function fileCall(operation, subject = "selected Markdown file") {
   try {
     return operation();
   } catch (error) {
     if (error instanceof MarkdownBacklogError) throw error;
     if (error && typeof error === "object" && "code" in error) {
-      throw new MarkdownBacklogError(422, `Unable to access the selected Markdown file (${String(error.code)}).`);
+      if (subject === "linked Markdown file" && error.code === "ENOENT") {
+        throw new MarkdownBacklogError(404, "The linked Markdown file was not found.");
+      }
+      throw new MarkdownBacklogError(422, `Unable to access the ${subject} (${String(error.code)}).`);
     }
     throw error;
   }
 }
-function createMarkdownBacklog(absoluteFilePath) {
+function pathInside(root, target) {
+  const name = relative(root, target);
+  if (!name || name === ".." || name.startsWith(`..${sep}`) || isAbsolute(name)) {
+    throw new MarkdownBacklogError(422, "The Markdown path points outside the authorized root.");
+  }
+  return name;
+}
+function adrPath(destination) {
+  let path;
+  try {
+    path = decodeURIComponent(destination);
+  } catch {
+    throw new MarkdownBacklogError(422, "An ADR must link to a relative Markdown path.");
+  }
+  if (isAbsolute(path) || extname(path).toLowerCase() !== ".md" || /[\\:#?]/.test(path) || [...path].some((char) => char < " " || char === "")) {
+    throw new MarkdownBacklogError(422, "An ADR must link to a relative Markdown path.");
+  }
+  return path;
+}
+function readAdrFile(root, parent, link) {
+  const target = resolve(parent, adrPath(link.destination));
+  const name = pathInside(root, target);
+  const path = realpathSync(target);
+  pathInside(root, path);
+  if (extname(path).toLowerCase() !== ".md") {
+    throw new MarkdownBacklogError(422, "The ADR must point to a Markdown file.");
+  }
+  const expected = lstatSync(path, { bigint: true });
+  if (realpathSync(path) !== path) throw new MarkdownBacklogError(409, "The linked path changed while opening.");
+  const { bytes } = readFile(path, "ADR", expected);
+  if (realpathSync(path) !== path) throw new MarkdownBacklogError(409, "The linked path changed while reading.");
+  return { label: link.label, name, source: decodeFile(bytes, "ADR") };
+}
+function selectedDirectory(path, original) {
+  return realpathSync(path) === path && sameFile(statSync(path, { bigint: true }), original);
+}
+function createMarkdownBacklog(absoluteFilePath, { root = dirname(absoluteFilePath) } = {}) {
   if (!isAbsolute(absoluteFilePath) || extname(absoluteFilePath).toLowerCase() !== ".md") {
     throw new MarkdownBacklogError(422, "Select one absolute path to a .md file.");
   }
   const fileName = basename(absoluteFilePath);
   const parent = fileCall(() => realpathSync(dirname(absoluteFilePath)));
   const selectedParent = fileCall(() => statSync(parent, { bigint: true }));
+  if (!isAbsolute(root)) throw new MarkdownBacklogError(422, "Use an absolute directory as the Markdown root.");
+  const authorizedRoot = fileCall(() => realpathSync(root));
+  const selectedRoot = fileCall(() => statSync(authorizedRoot, { bigint: true }));
+  if (!selectedRoot.isDirectory()) throw new MarkdownBacklogError(422, "The Markdown root must be a directory.");
   const path = join(parent, fileName);
+  pathInside(authorizedRoot, path);
   function readSelected() {
-    const directory = statSync(parent, { bigint: true });
-    if (realpathSync(parent) !== parent || directory.ino !== selectedParent.ino || directory.dev !== selectedParent.dev) {
-      throw staleFile();
-    }
+    if (!selectedDirectory(parent, selectedParent)) throw staleFile();
     return readFile(path);
   }
   function snapshot(file, source = decodeFile(file.bytes), backlog = parseBacklog(source)) {
@@ -10855,6 +10914,19 @@ function createMarkdownBacklog(absoluteFilePath) {
       source,
       milestones: backlog.milestones.map(({ milestone }) => milestone)
     };
+  }
+  function read() {
+    return fileCall(() => snapshot(readSelected()));
+  }
+  function readAdr(destination) {
+    const link = read().milestones.flatMap((milestone) => milestone.tasks).flatMap((task) => task.fields?.adrs ?? []).find((adr) => adr.destination === destination);
+    if (!link) throw new MarkdownBacklogError(404, "This decision record is not linked from the current backlog.");
+    return fileCall(() => {
+      if (!selectedDirectory(authorizedRoot, selectedRoot)) {
+        throw new MarkdownBacklogError(409, "The authorized root changed. Reopen the backlog.");
+      }
+      return readAdrFile(authorizedRoot, parent, link);
+    }, "linked Markdown file");
   }
   function edit(revision, intent) {
     const validated = requestSchema.safeParse({ revision, edit: intent });
@@ -10874,10 +10946,12 @@ function createMarkdownBacklog(absoluteFilePath) {
     const parsed = parseBacklog(updated);
     replaceFile(path, bytes, file);
     const saved = readSelected();
-    return saved.bytes.equals(bytes) ? snapshot(saved, updated, parsed) : snapshot(saved);
+    if (!saved.bytes.equals(bytes)) throw staleFile();
+    return snapshot(saved, updated, parsed);
   }
   return {
-    read: () => fileCall(() => snapshot(readSelected())),
+    read,
+    readAdr,
     edit: (revision, intent) => fileCall(() => edit(revision, intent))
   };
 }
@@ -10915,9 +10989,17 @@ function sendJson(response, status, body) {
 }
 function createMarkdownHandler(backlog, { basePath = "" } = {}) {
   const prefix = basePath.replace(/\/$/, "");
-  if (!/^(?:\/[A-Za-z0-9_-]+)*$/.test(prefix)) throw new Error("Invalid Markdown canvas path prefix.");
-  async function handle(request, response) {
+  if (!/^(?:\/[A-Za-z0-9_-]+)*$/.test(prefix)) throw new Error("Invalid Markdown mount path.");
+  const adrPath2 = prefix + MARKDOWN_ADR_ENDPOINT;
+  async function handle(request, response, adrQuery) {
     if (!isSameOrigin(request)) return sendJson(response, 403, { error: "This endpoint is same-origin and local only." });
+    if (adrQuery !== void 0) {
+      if (request.method !== "GET") return sendJson(response, 405, { error: "Method not allowed." });
+      const params = new URLSearchParams(adrQuery);
+      const destination = params.get("destination");
+      if (params.size !== 1 || !destination) return sendJson(response, 422, { error: "Specify one ADR destination." });
+      return sendJson(response, 200, backlog.readAdr(destination));
+    }
     if (request.method === "GET") return sendJson(response, 200, backlog.read());
     if (request.method !== "PATCH") return sendJson(response, 405, { error: "Method not allowed." });
     const body = requestSchema.safeParse(await readJson(request));
@@ -10925,14 +11007,16 @@ function createMarkdownHandler(backlog, { basePath = "" } = {}) {
     sendJson(response, 200, backlog.edit(body.data.revision, body.data.edit));
   }
   return (request, response) => {
-    if (request.url !== prefix + MARKDOWN_ENDPOINT) return false;
-    void handle(request, response).catch((error) => {
+    const url = request.url ?? "";
+    const isAdr = url === adrPath2 || url.startsWith(`${adrPath2}?`);
+    if (!isAdr && url !== prefix + MARKDOWN_ENDPOINT) return false;
+    void handle(request, response, isAdr ? url.slice(adrPath2.length) : void 0).catch((error) => {
       request.resume();
       if (error instanceof MarkdownBacklogError) {
         sendJson(response, error.status, { error: error.message });
       } else {
         console.error("[Polr Markdown] Request failed:", error);
-        sendJson(response, 500, { error: "Unable to read or save the selected Markdown file." });
+        sendJson(response, 500, { error: isAdr ? "Unable to read the linked Markdown file." : "Unable to read or save the selected Markdown file." });
       }
     });
     return true;
