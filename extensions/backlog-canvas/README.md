@@ -21,12 +21,13 @@ Live shows session progress when reported and keeps accepted handoffs in
 
 The backlog UI edits files in the
 [backlog skill format](../../skills/backlog/assets/templates/backlog.md).
-Use `read_backlog` to obtain the selected file and its revision, then
-`edit_backlog` with that file, revision, and one named edit. Existing edits are
-title changes, task completion or reopening, and supported task moves. If the
-file changed, read it again before editing. `report_backlog_progress` continues
-to work without modifying the backlog. See the [Live agent calls](../../docs/backlog-canvas-live.md)
-for task reporting and completion evidence.
+Use `read_backlog` to obtain the selected file and its revision. Task notes
+are in `fields.notes`. Call `edit_backlog` with the file, revision, and one
+named edit. Existing edits are title changes, task completion or reopening,
+and supported task moves. If the file changed, read it again before editing.
+`report_backlog_progress` continues to work without modifying the backlog.
+See the [Live agent calls](../../docs/backlog-canvas-live.md) for task reporting
+and completion evidence.
 
 ## Install per user
 

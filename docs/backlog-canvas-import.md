@@ -3,8 +3,9 @@
 The [packaging decision](adr/backlog-canvas/2026-11-28-package-polr-markdown-canvas.md)
 ships the backlog UI and its Node adapter in
 [`backlog-ui/`](../extensions/backlog-canvas/backlog-ui/). Build
-`20261201_0620` comes from Polr's Markdown mode. A folder install uses these
-files directly; no checkout, dependency install, or backend is needed at runtime.
+`20261201_0719` comes from Polr `main` at `6ca251f`, which has the same source
+tree as build commit `b6c7b8f`. A folder install uses these files directly;
+no checkout, dependency install, or backend is needed at runtime.
 
 ## Release requirements
 

@@ -565,7 +565,9 @@ test("every canvas file is below the repo-folder install size limit", async () =
 
 test("the shipped backlog UI opens full-page with Live and the real Markdown adapter", async (t) => {
     const { open, project } = await setup(t, { shipped: true });
-    await writeFile(join(project, "backlog.md"), mountedBacklog);
+    const note = "Keep the retry evidence.";
+    const initial = `${mountedBacklog}    * Note: ${note}\n`;
+    await writeFile(join(project, "backlog.md"), initial);
     const panel = await open("shipped", project, "backlog.md");
     const ui = new URL(panel.url);
     assert.equal(ui.search, "");
@@ -586,7 +588,10 @@ test("the shipped backlog UI opens full-page with Live and the real Markdown ada
     const backlog = await read.handler(panel.context);
     assert.equal(backlog.file, "backlog.md");
     assert.equal(backlog.revision, snapshot.revision);
-    assert.equal(snapshot.source, mountedBacklog);
+    assert.equal(snapshot.source, initial);
+    const [task] = backlog.milestones[0].tasks;
+    assert.deepEqual(task.fields.notes, [note]);
+    assert.equal(Object.hasOwn(task, "note"), false);
     const input = {
         ...panel.context,
         input: { file: backlog.file, revision: backlog.revision, edit: { kind: "update", id: update.taskId, title: "Verify revision checks" } },
@@ -598,7 +603,7 @@ test("the shipped backlog UI opens full-page with Live and the real Markdown ada
         headers: { ...markdownHeaders, Origin: ui.origin, "Content-Type": "application/json" },
         body: JSON.stringify({ revision: renamed.revision, edit: { kind: "update", id: update.taskId, completed: true } }),
     });
-    const source = mountedBacklog.replace("[ ] **DEPLOY031:** Verify retries", "[x] **DEPLOY031:** Verify revision checks");
+    const source = initial.replace("[ ] **DEPLOY031:** Verify retries", "[x] **DEPLOY031:** Verify revision checks");
     assert.equal((await json(complete(), 200)).source, source);
     await json(complete(), 409);
     assert.equal(await readFile(join(project, "backlog.md"), "utf8"), source);

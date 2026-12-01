@@ -10617,7 +10617,7 @@ function parseTask(text2, item) {
   if (end !== null && text2.slice(start, item.position.start.offset) === "  " && parsed.paragraph.position?.start.line === parsed.paragraph.position?.end.line && canMove) {
     parsed.source.block = { start, end };
   }
-  return { task: { id: id2, title, checkbox: checkboxState(checkbox), note: fields?.notes[0], fields }, source: parsed.source };
+  return { task: { id: id2, title, checkbox: checkboxState(checkbox), fields }, source: parsed.source };
 }
 function parseMilestone(text2, item, archive) {
   const parsed = parseLine(text2, item, MILESTONE);

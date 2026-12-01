@@ -1,6 +1,6 @@
 import { adrPath, backlogTasks, parseBacklog } from "./backlog.mjs";
 
-export const canvasVersion = "0.1.0+20261127.1145";
+export const canvasVersion = "0.1.0+20261201.0719";
 const phaseNames = { current: "Current", next: "Next", future: "Future", done: "Past milestone" };
 const statusNames = { planned: "Planned", done: "Done", skipped: "Skipped" };
 const entities = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
