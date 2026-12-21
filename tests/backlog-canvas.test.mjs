@@ -516,6 +516,23 @@ test("the full-page filename menu validates selection before rotating the mount"
     await status(fetch(again, { redirect: "manual" }), 404);
 });
 
+test("the file menu can switch away from a deleted backlog", async (t) => {
+    const { open, project } = await setup(t, { shipped: true });
+    const oldFile = join(project, "backlog.md");
+    await writeFile(oldFile, mountedBacklog);
+    await writeFile(join(project, "replacement.md"), mountedBacklog);
+    const panel = await open("deleted-backlog", project, "backlog.md");
+    const file = new URL((await describeHost(panel.url)).changeFile.url, panel.url);
+    await rm(oldFile);
+    assert.equal((await describeHost(panel.url)).changeFile.current, "backlog.md");
+
+    const result = await json(chooseFile(file, "replacement.md"), 200);
+    const replacement = new URL(result.url, panel.url);
+    assert.equal((await describeHost(replacement)).changeFile.current, "replacement.md");
+    await status(fetch(panel.url, { redirect: "manual" }), 404);
+    await status(fetch(panel.endpoint, { headers }), 404);
+});
+
 test("an overlapping file switch gets 409 while the old mount still serves the current file", async (t) => {
     const { open, project } = await setup(t, { shipped: true });
     await writeFile(join(project, "backlog.md"), mountedBacklog);

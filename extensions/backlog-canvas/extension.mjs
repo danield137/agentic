@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { readFile } from "node:fs/promises";
+import { readFile, realpath } from "node:fs/promises";
 import { createServer } from "node:http";
 import { isAbsolute } from "node:path";
 import { CanvasError, createCanvas, joinSession } from "@microsoft/copilot-sdk/extension";
@@ -258,6 +258,28 @@ async function mountedBacklog(context, view) {
     return backlog;
 }
 
+function assertMountedWorkspace(root, { mount, live }) {
+    try {
+        if (root === mount.root && liveScope({ root, path: mount.path }) === live.scope) return;
+    } catch (error) {
+        if (error.code !== "ENOENT") throw error;
+    }
+    throw new LiveError(409, "The canvas workspace changed. Reopen this view.");
+}
+
+async function mountedWorkspace(context, view) {
+    const directory = await localDirectory(context.sessionId);
+    let root;
+    try {
+        root = await realpath(directory);
+    } catch (error) {
+        if (error.code !== "ENOENT") throw error;
+    }
+    assertCurrentMount(context, view);
+    assertMountedWorkspace(root, view);
+    return root;
+}
+
 async function serveMountPage(req, res, target, origin, context, view, page) {
     if (!isCanvasOrigin(req, origin)) return send(res, 403, "text/plain", "Only the local canvas can open this page.");
     if (req.method !== "GET") {
@@ -289,17 +311,17 @@ async function findCanvasBacklog(directory, selection) {
 }
 
 async function hostDescription(context, view) {
-    const backlog = await mountedBacklog(context, view);
+    const root = await mountedWorkspace(context, view);
     let autoDetected = null;
     try {
-        autoDetected = (await findCanvasBacklog(backlog.root))?.name ?? null;
+        autoDetected = (await findCanvasBacklog(root))?.name ?? null;
     } catch (error) {
         if (!(error instanceof LiveError) || error.status !== 422) throw error;
         process.stderr.write("Auto-detected backlog could not be opened.\n");
     }
     return {
         label: `Backlog Canvas ${canvasVersion}`,
-        changeFile: { url: "./file", current: backlog.name, explicit: Boolean(context.view.selection), autoDetected },
+        changeFile: { url: "./file", current: view.mount.name, explicit: Boolean(view.selection), autoDetected },
         tabs: [{ id: "live", name: "Live", url: "./live-panel" }],
         stylesheet: "./copilot-theme.css",
     };
@@ -314,9 +336,10 @@ async function switchFile(req, origin, context, view) {
         if (!input || typeof input.file !== "string" || Object.keys(input).length !== 1) {
             throw new LiveError(400, "Send a file path or an empty string for auto-detection.");
         }
-        const current = await mountedBacklog(context, view);
-        const backlog = await findCanvasBacklog(current.root, input.file);
+        const root = await mountedWorkspace(context, view);
+        const backlog = await findCanvasBacklog(root, input.file);
         if (!backlog) throw new LiveError(404, "No auto-detected Markdown backlog was found.");
+        assertMountedWorkspace(backlog.root, view);
         const next = createView(context, backlog, input.file);
         if (!next.mount) throw new LiveError(422, next.notice);
         assertCurrentMount(context, view);
