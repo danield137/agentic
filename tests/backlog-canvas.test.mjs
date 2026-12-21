@@ -724,6 +724,15 @@ test("the marketplace lists the plugin folder, and its manifest matches the entr
     assert.match(await readFile(new URL("skills/backlog/SKILL.md", pluginRoot), "utf8"), /^---\nname: backlog\n/);
 });
 
+test("the canvas icon is a PNG inside the canvas folder", async (t) => {
+    const { open } = await setup(t, { shipped: true });
+    const { canvas } = await open("icon");
+    const icon = new URL(canvas.icon, shippedEntry);
+    assert.ok(icon.href.startsWith(new URL(".", shippedEntry).href), "The runtime rejects an icon outside the extension folder.");
+    assert.match(canvas.icon, /\.png$/);
+    assert.deepEqual([...(await readFile(icon)).subarray(0, 8)], [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+});
+
 test("every canvas file is below the repo-folder install size limit", async () => {
     const root = fileURLToPath(new URL(".", shippedEntry));
     const entries = await readdir(root, { recursive: true, withFileTypes: true });
