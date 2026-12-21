@@ -712,6 +712,18 @@ test("the adapter reads only linked ADRs within the workspace root", async (t) =
     await json(fetch(newAdr, { headers: markdownHeaders }), 404);
 });
 
+test("the marketplace lists the plugin folder, and its manifest matches the entry", async () => {
+    const catalog = JSON.parse(await readFile(new URL("../.github/plugin/marketplace.json", import.meta.url), "utf8"));
+    const manifest = JSON.parse(await readFile(new URL("plugin.json", pluginRoot), "utf8"));
+    const listed = catalog.plugins.find(({ name }) => name === manifest.name);
+    assert.ok(listed && catalog.owner?.name, "The Copilot CLI requires a marketplace owner and a matching plugin entry.");
+    assert.equal(new URL(`../${listed.source.replace(/\/*$/, "/")}`, import.meta.url).href, pluginRoot.href);
+    assert.equal(`${manifest.name}@${catalog.name}`, "backlog@agentic");
+    assert.equal(manifest.$schema, "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json");
+    for (const field of ["version", "description"]) assert.equal(listed[field], manifest[field], `${field} differs`);
+    assert.match(await readFile(new URL("skills/backlog/SKILL.md", pluginRoot), "utf8"), /^---\nname: backlog\n/);
+});
+
 test("every canvas file is below the repo-folder install size limit", async () => {
     const root = fileURLToPath(new URL(".", shippedEntry));
     const entries = await readdir(root, { recursive: true, withFileTypes: true });
