@@ -51,8 +51,8 @@ function renderText(lines) {
 
 function renderAreas(body) {
     const rows = body.flatMap((line) => {
-        const match = line.match(/^\|\s*`([A-Z_]+)`\s*\|\s*([^|]+?)\s*\|\s*$/);
-        return match ? [`<dt><code>${escape(match[1])}</code></dt><dd>${inline(match[2])}</dd>`] : [];
+        const match = line.trimEnd().match(/^\|\s*`([A-Z_]+)`\s*\|([^|]+)\|$/);
+        return match ? [`<dt><code>${escape(match[1])}</code></dt><dd>${inline(match[2].trim())}</dd>`] : [];
     });
     return rows.length ? `<dl class="areas">${rows.join("")}</dl>` : renderText(body);
 }

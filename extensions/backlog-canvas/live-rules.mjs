@@ -10,6 +10,7 @@ export const maxRules = 48;
 const maxPromptLength = 1400;
 const listMarker = /^\s*(?:[-+*]|\d{1,4}[.)])\s+(?:\[[ xX-]\]\s+)?/;
 const fieldLabel = /^(?:\*\*)?[\p{L}][\p{L}\p{N}\s_()-]{0,72}(?:\*\*)?:(?:\*\*)?(?:\s|$)/u;
+const tableSeparator = /^\|[-:|\s]+$/;
 
 function markdownBlocks(lines, group) {
     const blocks = [];
@@ -33,7 +34,7 @@ function markdownBlocks(lines, group) {
         }
         if (text.startsWith("|")) {
             flush();
-            if (!/^\|\s*[-:| ]+\|?$/.test(text) && !/^\s*\|\s*[-:| ]+\|?\s*$/.test(lines[index + 1] ?? "")) {
+            if (!tableSeparator.test(text) && !tableSeparator.test(lines[index + 1]?.trim() ?? "")) {
                 blocks.push(text.slice(1).replace(/\|$/, "").split("|").map((cell) => cell.trim()).filter(Boolean).join(" - "));
             }
             continue;

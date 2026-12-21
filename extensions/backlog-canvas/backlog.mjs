@@ -151,7 +151,7 @@ export function parseBacklog(source) {
             body?.push(line);
             continue;
         }
-        const heading = line.match(/^## +(.+?)\s*$/);
+        const heading = line.startsWith("## ") && /^## +(.+)$/.exec(line.trimEnd());
         if (heading) {
             milestone = undefined;
             task = undefined;

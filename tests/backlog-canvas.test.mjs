@@ -5,10 +5,13 @@ import { copyFile, mkdir, mkdtemp, readdir, readFile, rm, stat, symlink, writeFi
 import { registerHooks } from "node:module";
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
+import { performance } from "node:perf_hooks";
 import { test } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { liveBacklog } from "../extensions/backlog-canvas/live-rules.mjs";
+import { parseBacklog } from "../extensions/backlog-canvas/backlog.mjs";
+import { liveBacklog, liveRules } from "../extensions/backlog-canvas/live-rules.mjs";
 import { changeLiveReport, liveKey, readLiveReport } from "../extensions/backlog-canvas/live-store.mjs";
+import { renderPage } from "../extensions/backlog-canvas/render.mjs";
 
 const source = `# Release backlog
 
@@ -265,6 +268,21 @@ test("the backlog template requires evidence only for its six Quality gate steps
         ["quality", "Step 5: Benchmark"],
         ["quality", "Step 6: Conformance"],
     ]);
+});
+
+test("backlog headings and tables handle long spacing without delaying rendering", () => {
+    const padding = " ".repeat(40_000);
+    const title = `Release${padding}notes`;
+    const rows = ["| Field | Expected result |", "| --- | --- |", `|${padding}Tests | Passed |`];
+    const details = `Review${padding}retry coverage`;
+    const areas = `## Task areas\n\n| \`DEPLOY\` | ${details} |\n`;
+    const start = performance.now();
+    const parsed = parseBacklog(`## ${padding}\n## ${title}  \nOne paragraph.\n`);
+    assert.deepEqual(parsed.sections.map((section) => section.title), [title]);
+    assert.deepEqual(liveRules([{ title: "Response format", body: rows }]).items.map(({ prompt }) => prompt), ["Tests - Passed"]);
+    assert.ok(renderPage("/fixture", { backlog: { name: "backlog.md", source: areas } }).includes(`<dd>${details}</dd>`));
+    const elapsed = performance.now() - start;
+    assert.ok(elapsed < 400, `Headings and tables took ${Math.round(elapsed)} ms to process.`);
 });
 
 test("completion enforces current protocol and report fields without touching Markdown", async (t) => {
