@@ -2,17 +2,17 @@
 
 The [packaging decision](adr/backlog-canvas/2026-11-28-package-polr-markdown-canvas.md)
 ships the backlog UI and its Node adapter in
-[`backlog-ui/`](../extensions/backlog-canvas/backlog-ui/). Build
+[`backlog-ui/`](../plugins/backlog/com.github.copilot/extensions/backlog-canvas/backlog-ui/). Build
 `20261201_0719` comes from Polr `main` at `6ca251f`, which has the same source
-tree as build commit `b6c7b8f`. A folder install uses these files directly;
+tree as build commit `b6c7b8f`. A plugin install uses these files directly;
 no checkout, dependency install, or backend is needed at runtime.
 
 ## Release requirements
 
 Use only a build cleared for distribution and include the
-[third-party notices](../extensions/backlog-canvas/backlog-ui/THIRD_PARTY_NOTICES.txt)
+[third-party notices](../plugins/backlog/com.github.copilot/extensions/backlog-canvas/backlog-ui/THIRD_PARTY_NOTICES.txt)
 for its exact dependencies. Original work in the bundle is
-[MIT licensed](../extensions/backlog-canvas/LICENSE). Keep internal audit
+[MIT licensed](../plugins/backlog/com.github.copilot/extensions/backlog-canvas/LICENSE). Keep internal audit
 artifacts and local source paths out of the repo.
 
 The Copilot app's repo-folder installer has a **1,000,000-byte per-file
@@ -20,8 +20,9 @@ limit**. Keep every extension file below that limit and target at most
 900,000 bytes per build asset to leave room for growth.
 
 Use the reviewed manifest to allowlist the entry HTML, its runtime chunks
-and stylesheets, and the Node Markdown adapter. Omit the app icon, which is
-not shown in full-page canvas mode. Never copy a whole output folder or
+and stylesheets, and the Node Markdown adapter. Omit the backlog UI's app
+icon, which is not shown in full-page canvas mode; the canvas icon,
+`icon.png`, stays. Never copy a whole output folder or
 personal installation. Exclude source maps, local build metadata, environment
 files, source history, import data, databases, logs, and user or session state.
 
@@ -99,10 +100,11 @@ for the boundary.
 )
 ```
 
-3. Move the old `extensions/backlog-canvas/backlog-ui` out of the worktree and
-   put the verified staging directory in its place. Do not mix in old hashed
-   chunks. Update the build ID above and recheck all changed paths.
+3. Move the old `plugins/backlog/com.github.copilot/extensions/backlog-canvas/backlog-ui`
+   out of the worktree and put the verified staging directory in its place.
+   Do not mix in old hashed chunks. Update the build ID above and recheck all
+   changed paths.
 4. Run `node --test tests/backlog-canvas.test.mjs`, including the size check
    for the entire extension folder. In an isolated canvas with a disposable
    file, check **List**, **Board**, **Docs**, **Live**, and the filename menu.
-   Verify the repo-folder installer at the release ref.
+   Verify a marketplace install of the plugin at the release ref.

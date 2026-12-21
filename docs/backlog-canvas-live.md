@@ -76,8 +76,9 @@ check off the Markdown task; existing Markdown editing tools are unchanged.
   published commits. The canvas checks URL shape, not remote existence.
   **Show diff** displays only the snapshot supplied with the report. The canvas
   SDK does not expose a native diff or session-navigation command.
-- Reports and requests persist under the per-user extension's `artifacts`
-  directory, not in the repo or a session transcript. They survive a reboot.
+- Reports and requests persist under `$COPILOT_HOME/extensions/backlog-canvas/artifacts/`,
+  wherever the plugin itself is installed, not in the repo or a session
+  transcript. They survive a reboot.
   Reports saved under the older trial build's storage key stay on disk but
   are not migrated. Each backlog is limited to 128 reports and each report to
   64 KiB. Only the latest posted ETA is shown, with the reporter's rationale.

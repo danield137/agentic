@@ -1,17 +1,18 @@
 # agentic
 
-Personal GitHub Copilot customizations: instructions, skills, and canvas extensions.
+Personal GitHub Copilot customizations: instructions, skills, and plugins.
 
 ## Layout
 
 Instructions and skills mirror directories inside the Copilot CLI home
-(`~/.copilot`, or `$COPILOT_HOME` if set). Canvas extensions use a separate
-per-user install.
+(`~/.copilot`, or `$COPILOT_HOME` if set). Plugins install through Copilot's
+plugin marketplace instead.
 
 ```
 instructions/              *.instructions.md   always-on personal guidance
 skills/                    <name>/SKILL.md     on-demand specialized capabilities
-extensions/                <name>/             repo-folder canvas packages
+plugins/                   <name>/plugin.json  plugins that bundle skills and canvases
+.github/plugin/            marketplace.json    lists the plugins in this repo
 install.sh                                     symlinks supported customizations
 install_instructions.sh                        symlinks only instructions/
 ```
@@ -39,27 +40,38 @@ preview and `--force` to skip the confirmation prompt. `install.sh` also accepts
 an explicit component list, for example `./install.sh instructions skills`.
 
 Because the entries are symlinks, editing a file here takes effect immediately —
-no re-install after a `git pull`.
+no re-install after a `git pull`. Plugins install separately; see
+[Plugins](#plugins).
 
 > The repo is deliberately cloned **outside** `~/.copilot`. That directory also
 > holds credentials (`config.json`), logs, and session databases, which must
 > never be committed.
 
-## Canvas extensions
+## Plugins
 
-[Backlog](extensions/backlog-canvas/README.md) opens a workspace Markdown backlog
-in List, Board, Docs, and Live views. It ships the backlog UI and local
-Markdown adapter; no separate service or checkout is needed. `install.sh`
-does not install or replace canvas extensions.
+This repository is also a plugin marketplace named `agentic`. Install a
+plugin from the command line:
+
+```bash
+copilot plugin marketplace add danield137/agentic
+copilot plugin install backlog@agentic
+```
+
+In the Copilot app, you can do the same from **Customize**. Run
+`copilot plugin update backlog@agentic` to get a newer version. `install.sh`
+does not install plugins.
+
+| Plugin | Description |
+| --- | --- |
+| <img src="plugins/backlog/com.github.copilot/extensions/backlog-canvas/icon.svg" alt="" width="16"> `backlog` | The `backlog` skill plans work in lean, milestone-based Markdown backlogs. The [Backlog canvas](plugins/backlog/com.github.copilot/extensions/backlog-canvas/README.md) opens a backlog in List, Board, Docs, and Live views, with no separate service or checkout. |
 
 The backlog UI is MIT licensed; bundled dependencies retain their
-[third-party licenses](extensions/backlog-canvas/backlog-ui/THIRD_PARTY_NOTICES.txt).
+[third-party licenses](plugins/backlog/com.github.copilot/extensions/backlog-canvas/backlog-ui/THIRD_PARTY_NOTICES.txt).
 
 ## Skills
 
 | Skill | Description |
 | --- | --- |
-| `backlog` | Create and maintain lean, milestone-based planning backlogs. |
 | `change-review` | Ask for Quick, Medium, or Full coverage, then rank verified findings. Full runs all nine heads. |
 | `code-polish` | Review code for smells, dead code, duplication, SRP violations, extensibility problems, and bugs, reported as a ranked table. |
 | `interactive-brainstorm` | Explore open-ended ideas as a user-steered question-and-answer search tree with provisional answers and backtracking. |
