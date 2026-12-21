@@ -1,0 +1,69 @@
+:root {
+  color-scheme: light dark;
+}
+
+:is(:root, body):is([data-color-mode="light"], [data-theme-tone="light"]) {
+  color-scheme: light;
+}
+
+:is(:root, body):is([data-color-mode="dark"], [data-theme-tone="dark"]) {
+  color-scheme: dark;
+}
+
+:root,
+body {
+  --polr-host-background: var(--background-color-default, Canvas);
+  --polr-host-text: var(--text-color-default, CanvasText);
+  --polr-host-muted-text: var(--text-color-muted, GrayText);
+  --polr-host-border: var(--border-color-default, color-mix(in srgb, Canvas, CanvasText 22%));
+  --polr-host-focus: var(--color-focus-outline, LinkText);
+  --polr-host-accent: var(--true-color-blue, var(--polr-host-focus));
+  --polr-host-error: var(--true-color-red, var(--polr-host-text));
+  --polr-host-card: color-mix(in srgb, var(--polr-host-background), var(--polr-host-text) 3%);
+  --polr-host-control: color-mix(in srgb, var(--polr-host-background), var(--polr-host-text) 8%);
+  --board-accent-active: var(--polr-host-accent);
+  --board-accent-committed: var(--polr-host-border);
+  --board-accent-backlog: var(--polr-host-border);
+  --board-accent-completed: var(--polr-host-border);
+  --board-dot-active: var(--polr-host-accent);
+  --board-dot-committed: var(--polr-host-muted-text);
+  --board-dot-backlog: var(--polr-host-muted-text);
+  --board-dot-completed: var(--polr-host-muted-text);
+  --board-column-border: var(--polr-host-border);
+  --board-column-surface: var(--polr-host-card);
+  --board-progress-track: var(--polr-host-control);
+  --board-progress-fill: color-mix(in srgb, transparent, var(--polr-host-text) 35%);
+  --board-progress-done: color-mix(in srgb, transparent, var(--polr-host-text) 55%);
+  --board-done: var(--polr-host-accent);
+}
+
+@supports (color: hsl(from red h s l)) {
+  :root,
+  body {
+    /* Polr's Tailwind utilities wrap these values in hsl(), optionally adding opacity. */
+    --background: from var(--polr-host-background) h s l;
+    --foreground: from var(--polr-host-text) h s l;
+    --muted: from var(--polr-host-control) h s l;
+    --muted-foreground: from var(--polr-host-muted-text) h s l;
+    --card: from var(--polr-host-card) h s l;
+    --card-foreground: var(--foreground);
+    --popover: var(--card);
+    --popover-foreground: var(--foreground);
+    --border: from var(--polr-host-border) h s l;
+    --input: var(--border);
+    --ring: from var(--polr-host-focus) h s l;
+    --primary: from var(--polr-host-accent) h s l;
+    --primary-text: var(--polr-host-accent);
+    --primary-foreground: var(--background);
+    --accent: var(--primary);
+    --accent-foreground: var(--background);
+    --secondary: var(--muted);
+    --secondary-foreground: var(--foreground);
+    --destructive: from var(--polr-host-error) h s l;
+    --destructive-foreground: var(--background);
+  }
+}
+
+.outline-kind {
+  color: var(--polr-host-muted-text);
+}
