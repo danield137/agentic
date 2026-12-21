@@ -10,10 +10,10 @@ import { performance } from "node:perf_hooks";
 import { test } from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { parseBacklog } from "../extensions/backlog-canvas/backlog.mjs";
-import { liveBacklog, liveRules } from "../extensions/backlog-canvas/live-rules.mjs";
-import { changeLiveReport, liveKey, readLiveReport } from "../extensions/backlog-canvas/live-store.mjs";
-import { renderPage } from "../extensions/backlog-canvas/render.mjs";
+import { parseBacklog } from "../plugins/backlog/com.github.copilot/extensions/backlog-canvas/backlog.mjs";
+import { liveBacklog, liveRules } from "../plugins/backlog/com.github.copilot/extensions/backlog-canvas/live-rules.mjs";
+import { changeLiveReport, liveKey, readLiveReport } from "../plugins/backlog/com.github.copilot/extensions/backlog-canvas/live-store.mjs";
+import { renderPage } from "../plugins/backlog/com.github.copilot/extensions/backlog-canvas/render.mjs";
 
 const source = `# Release backlog
 
@@ -40,7 +40,8 @@ const update = { kind: "update", taskId: "DEPLOY031", stage: "validating", step:
 const headers = { "X-Backlog-Live": "1" };
 const markdownHeaders = { "X-Polr-Markdown": "1" };
 const mountedBacklog = "# Full-page trial\n\n* (current) [ ] **M1:** Deploy\n  * [ ] **DEPLOY031:** Verify retries\n";
-const shippedEntry = new URL("../extensions/backlog-canvas/extension.mjs", import.meta.url);
+const pluginRoot = new URL("../plugins/backlog/", import.meta.url);
+const shippedEntry = new URL("com.github.copilot/extensions/backlog-canvas/extension.mjs", pluginRoot);
 
 // Only the app transport is replaced. Its registered handlers and HTTP server run unchanged.
 const sdk = `export class CanvasError extends Error { constructor(code, message) { super(message); this.code = code; } }
@@ -294,7 +295,7 @@ test("only explicitly shared reports and diffs cross local sessions on the exact
 });
 
 test("the backlog template requires evidence only for its six Quality gate steps", async () => {
-    const template = await readFile(new URL("../skills/backlog/assets/templates/backlog.md", import.meta.url), "utf8");
+    const template = await readFile(new URL("skills/backlog/assets/templates/backlog.md", pluginRoot), "utf8");
     const { items } = liveBacklog(template).rules;
     assert.deepEqual(items.map(({ group, prompt }) => [group, prompt]), [
         ["quality", "Step 1: Benchmark"],
