@@ -42,12 +42,16 @@ async function resolveWorkspacePath(root, path, name) {
     return insideWorkspace(root, await realpath(insideWorkspace(root, path, name)), name);
 }
 
+export function portableFileName(name) {
+    return sep === "/" ? name : name.replaceAll(sep, "/");
+}
+
 async function readSelectedBacklog(root, name) {
     if (!relativeMarkdownPath(name)) throw new Error("Choose a project-relative Markdown path ending in .md.");
     const requested = resolve(root, name);
     const path = await resolveWorkspacePath(root, requested, name);
     if (!/\.md$/i.test(path)) throw new Error("The selected path does not point to a Markdown file.");
-    return { name: relative(root, requested), source: await readSource(path, name), path, root };
+    return { name: portableFileName(relative(root, requested)), source: await readSource(path, name), path, root };
 }
 
 export async function findBacklog(directory, selection = "") {

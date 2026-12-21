@@ -12,8 +12,8 @@ completed handoffs in **Backlog details**.
 ## Agent calls
 
 Call the `report_backlog_task` tool with one of these `kind` values. Include
-the same workspace-relative `file` in each call, or omit it throughout to use
-the default backlog.
+the same workspace-relative `file` in each call, with `/` between path
+components, or omit it throughout to use the default backlog.
 
 | Kind | Inputs beyond `taskId` and optional `file` | Result |
 | --- | --- | --- |

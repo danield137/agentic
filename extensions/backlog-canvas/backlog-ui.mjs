@@ -2,6 +2,7 @@ import { realpathSync } from "node:fs";
 import { readFile, readdir } from "node:fs/promises";
 import { extname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { portableFileName } from "./backlog.mjs";
 
 const mediaTypes = new Map([
     [".html", "text/html"],
@@ -76,7 +77,8 @@ export function mountBacklogUi(ui, basePath, file, isCurrent) {
         },
         readAdr(destination) {
             assertSelected();
-            return backlog.readAdr(destination);
+            const adr = backlog.readAdr(destination);
+            return { ...adr, name: portableFileName(adr.name) };
         },
     };
     return Object.assign(mount, guarded, {

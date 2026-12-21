@@ -363,6 +363,31 @@ test("the read-only view is still available when the adapter cannot open a file"
     await assert.rejects(read.handler(panel.context), { code: "backlog_not_editable" });
 });
 
+test("nested backlog names use forward slashes with Windows path separators", async (t) => {
+    const { project } = await setup(t);
+    await mkdir(join(project, "docs"));
+    await writeFile(join(project, "docs", "backlog.md"), mountedBacklog);
+    const entry = new URL("backlog.mjs?path-style=win32", shippedEntry);
+    const windowsRelative = `export * from "node:path";
+        import { win32 } from "node:path";
+        export const relative = win32.relative;
+        export const sep = win32.sep;`;
+    const hooks = registerHooks({ resolve(specifier, context, next) {
+        if (specifier === "node:path" && context.parentURL === entry.href) {
+            return { url: `data:text/javascript,${encodeURIComponent(windowsRelative)}`, shortCircuit: true };
+        }
+        return next(specifier, context);
+    } });
+    try {
+        const { findBacklog } = await import(entry.href);
+        const file = await findBacklog(project, "docs/backlog.md");
+        assert.equal(await readFile(file.path, "utf8"), mountedBacklog);
+        assert.equal(file.name, "docs/backlog.md");
+    } finally {
+        hooks.deregister();
+    }
+});
+
 test("the mounted host describes the file picker, Live tab, and Copilot theme", async (t) => {
     const { open, project } = await setup(t, { shipped: true });
     await mkdir(join(project, "docs"));
