@@ -7,6 +7,7 @@ import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 import { performance } from "node:perf_hooks";
 import { test } from "node:test";
+import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { parseBacklog } from "../extensions/backlog-canvas/backlog.mjs";
 import { liveBacklog, liveRules } from "../extensions/backlog-canvas/live-rules.mjs";
@@ -601,6 +602,35 @@ test("an overlapping file switch gets 409 while the old mount still serves the c
     }
     const next = new URL((await json(pending, 200)).url, panel.url);
     assert.equal((await describeHost(next)).changeFile.current, "other.md");
+});
+
+test("closing the canvas ends an active connection without waiting for its handler", async (t) => {
+    const { open, project } = await setup(t, { shipped: true });
+    await writeFile(join(project, "backlog.md"), mountedBacklog);
+    const entered = Promise.withResolvers();
+    const release = Promise.withResolvers();
+    let hold = false;
+    const panel = await open("closing", project, "backlog.md", async () => {
+        if (!hold) return;
+        entered.resolve();
+        await release.promise;
+    });
+    hold = true;
+    const response = fetch(new URL("host.json", panel.url), { headers: markdownHeaders }).catch(() => null);
+    await Promise.race([entered.promise, response.then(() => assert.fail("Request completed before the handler was held."))]);
+
+    const deadline = new AbortController();
+    const closing = panel.canvas.onClose(panel.context);
+    try {
+        const closed = await Promise.race([closing.then(() => true), delay(1_000, false, { signal: deadline.signal })]);
+        assert.ok(closed, "Closing did not finish before the handler was released.");
+        assert.equal(await response, null);
+    } finally {
+        deadline.abort();
+        release.resolve();
+        await closing;
+        await (await response)?.text();
+    }
 });
 
 test("the adapter reads only linked ADRs within the workspace root", async (t) => {
