@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { copyFile, mkdir, mkdtemp, readdir, readFile, rm, stat, symlink, writeFile } from "node:fs/promises";
 import { registerHooks } from "node:module";
@@ -6,6 +7,7 @@ import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { changeLiveReport, liveKey, readLiveReport } from "../extensions/backlog-canvas/live-store.mjs";
 
 const source = `# Release backlog
 
@@ -148,6 +150,26 @@ function chooseFile(url, file, headers = markdownHeaders, origin = new URL(url).
 function describeHost(ui) {
     return json(fetch(new URL("host.json", ui), { headers: markdownHeaders }), 200);
 }
+
+test("Live recovers a dead writer's lock and preserves a live writer's lock", async (t) => {
+    await setup(t);
+    const scope = liveKey("lock-fixture");
+    const id = liveKey("report-fixture");
+    const store = new URL("live-store.mjs", shippedEntry).href;
+    const crashed = spawnSync(process.execPath, ["--input-type=module", "-e", `
+        import { changeLiveReport } from ${JSON.stringify(store)};
+        changeLiveReport(process.argv[1], process.argv[2], () => process.exit(0));
+    `, scope, id], { encoding: "utf8", timeout: 5_000 });
+    assert.equal(crashed.status, 0, crashed.error?.message ?? crashed.stderr);
+
+    const saved = changeLiveReport(scope, id, () => {
+        const competingWrite = () => changeLiveReport(scope, id, () => assert.fail("A live writer still owns the lock."));
+        assert.throws(competingWrite, { status: 409 });
+        assert.throws(competingWrite, { status: 409 });
+        return { updates: [{ stage: "Recovered" }] };
+    });
+    assert.deepEqual(readLiveReport(scope, id), saved);
+});
 
 test("Live history and real pause/resume acknowledgments survive re-opening", async (t) => {
     const { open, project } = await setup(t);
