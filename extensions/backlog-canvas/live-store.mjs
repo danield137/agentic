@@ -22,8 +22,9 @@ export const liveKey = (...parts) => createHash("sha256").update(JSON.stringify(
 export const liveRevision = () => randomBytes(16).toString("hex");
 
 export function liveScope({ root, path }) {
-    const { dev, ino } = statSync(root);
-    return liveKey(root, dev, ino, path);
+    // The device number can change on reboot even when the workspace has not changed.
+    const { ino } = statSync(root);
+    return liveKey(root, ino, path);
 }
 
 function directory(path, create) {

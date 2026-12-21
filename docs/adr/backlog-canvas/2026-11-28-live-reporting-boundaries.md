@@ -39,6 +39,11 @@ resolved local workspace and backlog, not a GitHub repository or its worktrees.
 Shared reports are view-only in other sessions. The browser sends an opaque
 report ID and revision through the current selection's loopback capability.
 
+The storage key uses the resolved workspace path, the workspace directory's
+inode, and the resolved backlog path. It excludes the OS device number, which
+can change on reboot. A replacement workspace with a different inode does
+not show reports from the old directory.
+
 The agent checks a task at a safe checkpoint and acknowledges the exact pending
 request. There is no abort, kill, automatic acknowledgment, or wake-up. The
 canvas SDK supplies no authorized host navigation or native diff action, so

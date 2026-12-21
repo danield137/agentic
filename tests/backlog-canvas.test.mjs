@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { copyFile, mkdir, mkdtemp, readdir, readFile, rm, stat, symlink, writeFile } from "node:fs/promises";
-import { registerHooks } from "node:module";
+import fs from "node:fs";
+import { copyFile, mkdir, mkdtemp, readdir, readFile, realpath, rename, rm, stat, symlink, writeFile } from "node:fs/promises";
+import { registerHooks, syncBuiltinESMExports } from "node:module";
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 import { performance } from "node:perf_hooks";
@@ -215,6 +216,40 @@ test("Live history and real pause/resume acknowledgments survive re-opening", as
     assert.equal(resume.state, "resuming");
     assert.equal(resume.request.action, "resume");
     assert.equal((await reopened.report({ ...acknowledge, requestId: resume.request.id }, agent)).state, "active");
+});
+
+test("Live reports survive a device number change but stay with the original workspace", async (t) => {
+    const { root, project, open } = await setup(t);
+    const workspace = await realpath(project);
+    const originalStat = fs.statSync;
+    let device = originalStat(workspace).dev;
+    const mockedStat = t.mock.method(fs, "statSync", (path, ...args) => {
+        const info = originalStat(path, ...args);
+        if (path === workspace && typeof info.dev === "number") info.dev = device;
+        return info;
+    });
+    syncBuiltinESMExports();
+    try {
+        const panel = await open("restart");
+        assert.equal((await panel.report(update)).state, "active");
+        const { active } = await panel.snapshot();
+        assert.equal(active.length, 1);
+        await panel.canvas.onClose(panel.context);
+
+        device++;
+        const reopened = await open("restart");
+        assert.deepEqual((await reopened.snapshot()).active, active);
+        await reopened.canvas.onClose(reopened.context);
+
+        await rename(project, join(root, "previous-project"));
+        await mkdir(project);
+        await writeFile(join(project, "backlog.md"), source);
+        const replacement = await open("restart");
+        assert.deepEqual((await replacement.snapshot()).active, []);
+    } finally {
+        mockedStat.mock.restore();
+        syncBuiltinESMExports();
+    }
 });
 
 test("only explicitly shared reports and diffs cross local sessions on the exact file", async (t) => {
