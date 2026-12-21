@@ -46,15 +46,25 @@ function markdownBlocks(lines, group) {
     return blocks.filter(Boolean);
 }
 
-function requirementTexts(text, group) {
-    if (group === "response" && /^(?:optional:)|\(optional\)(?:\s*[:–-]|\s*$)/i.test(text.replace(/\*\*/g, ""))) return [];
-    const chain = group === "quality" && text.match(/\*\*([^*]+(?: -> [^*]+)+)\*\*/);
-    if (!chain) return [text];
-    const steps = chain[1].split(" -> ");
-    const prefix = text.slice(0, chain.index).trim();
-    const suffix = text.slice(chain.index + chain[0].length).replace(/^[\s.;:]+/, "");
-    const before = prefix && !/^Use \*\*(BRCGBC|RCG)\*\*(?: for every item)?:$/i.test(prefix) ? [prefix] : [];
-    return [...before, ...steps.map((step, index) => `Step ${index + 1}: ${step}`), ...(suffix ? [suffix] : [])];
+function qualityChainSteps(blocks) {
+    const prompts = [];
+    for (const text of blocks) {
+        for (const [, bold] of text.matchAll(/\*\*([^*]+)\*\*/g)) {
+            const steps = bold.split(" -> ").map((step) => step.trim());
+            if (steps.length < 2 || !steps.every(Boolean)) continue;
+            for (const [index, step] of steps.entries()) prompts.push(`Step ${index + 1}: ${step}`);
+        }
+    }
+    return prompts;
+}
+
+function requirementTexts(blocks, group) {
+    if (group === "quality") {
+        const steps = qualityChainSteps(blocks);
+        if (steps.length) return steps;
+    }
+    if (group !== "response") return blocks;
+    return blocks.filter((text) => !/^optional:|\(optional\)(?:\s*[:–-]|\s*$)/i.test(text.replace(/\*\*/g, "")));
 }
 
 export function liveRules(sections) {
@@ -65,7 +75,7 @@ export function liveRules(sections) {
         const group = ruleSections.get(title.trim().toLowerCase());
         if (!group) continue;
         relevant.push([group, body]);
-        for (const prompt of markdownBlocks(body, group).flatMap((text) => requirementTexts(text, group))) {
+        for (const prompt of requirementTexts(markdownBlocks(body, group), group)) {
             const number = (counts.get(group) ?? 0) + 1;
             counts.set(group, number);
             items.push({ key: `${group}-${number}`, group, prompt });
@@ -74,7 +84,8 @@ export function liveRules(sections) {
     if (items.length > maxRules || items.some(({ prompt }) => prompt.length > maxPromptLength)) {
         throw new LiveError(422, "Backlog rules exceed Live's evidence limits. No completion can be accepted for this file.");
     }
-    return { revision: liveKey(relevant), items };
+    // Evidence keys are ordinal, so a change in how rules are interpreted must invalidate them too.
+    return { revision: liveKey(relevant, items), items };
 }
 
 export function liveBacklog(source) {

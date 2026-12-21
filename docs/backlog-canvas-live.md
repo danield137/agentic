@@ -44,8 +44,9 @@ bring it back to a checkpoint; clicking **Resume work** alone does not wake it.
 
 Live reads `## Quality gate` and, if present, `## Work protocol` and
 `## Response format`. List items and labelled report fields become separate
-requirements; a prose paragraph is read as a whole. Explicit steps in the
-backlog skill's Quality gate are checked individually. `checkpoint`
+requirements; a prose paragraph is read as a whole. When a Quality gate uses
+a bold chain such as `**Benchmark -> Red test -> ...**`, only its steps
+require evidence, not the surrounding guidance. `checkpoint`
 returns the current prompts, their keys, and `requirements.revision`. To attach
 results as work progresses or at completion, send `evidence`:
 

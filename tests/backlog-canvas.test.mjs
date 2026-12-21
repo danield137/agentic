@@ -7,6 +7,7 @@ import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { liveBacklog } from "../extensions/backlog-canvas/live-rules.mjs";
 import { changeLiveReport, liveKey, readLiveReport } from "../extensions/backlog-canvas/live-store.mjs";
 
 const source = `# Release backlog
@@ -251,6 +252,19 @@ test("only explicitly shared reports and diffs cross local sessions on the exact
     await status(fetch(changed), 200);
     await status(owner.control(shared, "pause"), 405);
     await status(fetch(peer.endpoint), 403);
+});
+
+test("the backlog template requires evidence only for its six Quality gate steps", async () => {
+    const template = await readFile(new URL("../skills/backlog/assets/templates/backlog.md", import.meta.url), "utf8");
+    const { items } = liveBacklog(template).rules;
+    assert.deepEqual(items.map(({ group, prompt }) => [group, prompt]), [
+        ["quality", "Step 1: Benchmark"],
+        ["quality", "Step 2: Red test"],
+        ["quality", "Step 3: Change/Fix"],
+        ["quality", "Step 4: Green test"],
+        ["quality", "Step 5: Benchmark"],
+        ["quality", "Step 6: Conformance"],
+    ]);
 });
 
 test("completion enforces current protocol and report fields without touching Markdown", async (t) => {
