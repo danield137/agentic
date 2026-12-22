@@ -547,6 +547,7 @@ session = await joinSession({
         id: "backlog-canvas",
         displayName: "Backlog",
         description: "Open the current project's Markdown backlog and Live task reports, with named edits when available.",
+        icon: "icon.png",
         inputSchema: {
             type: "object",
             properties: { file: { type: "string", minLength: 1, description: "Workspace-relative Markdown file; omit to auto-detect." } },

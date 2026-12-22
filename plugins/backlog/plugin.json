@@ -1,0 +1,14 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "backlog",
+  "version": "0.1.0",
+  "description": "A skill that plans work in lean Markdown backlogs, and a canvas that opens them in List, Board, Docs, and Live views.",
+  "repository": "https://github.com/danield137/agentic",
+  "license": "MIT",
+  "keywords": [
+    "backlog",
+    "planning",
+    "markdown",
+    "canvas"
+  ]
+}

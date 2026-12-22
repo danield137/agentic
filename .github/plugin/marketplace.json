@@ -1,0 +1,17 @@
+{
+  "name": "agentic",
+  "owner": {
+    "name": "danield137"
+  },
+  "metadata": {
+    "description": "Personal GitHub Copilot plugins."
+  },
+  "plugins": [
+    {
+      "name": "backlog",
+      "source": "./plugins/backlog",
+      "version": "0.1.0",
+      "description": "A skill that plans work in lean Markdown backlogs, and a canvas that opens them in List, Board, Docs, and Live views."
+    }
+  ]
+}

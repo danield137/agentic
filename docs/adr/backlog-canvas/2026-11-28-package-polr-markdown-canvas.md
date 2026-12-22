@@ -32,7 +32,7 @@ checkout or running a separate app?
 
 Chosen option: "Package the existing provider and the reviewed Markdown-mode build outputs", because the browser and agent actions can share the same local Markdown adapter without the API service or database.
 
-`extensions/backlog-canvas` ships the reviewed Markdown web entry and assets
+`plugins/backlog/com.github.copilot/extensions/backlog-canvas` ships the reviewed Markdown web entry and assets
 and standalone Node adapter in `backlog-ui/`, so a user-scope repo-folder
 install opens the editable UI by default. The bundled original work is MIT
 licensed. Third-party components retain the licenses in `THIRD_PARTY_NOTICES.txt`.
@@ -110,3 +110,9 @@ nor credentials.
 See [updating the backlog UI](../../backlog-canvas-import.md) for the
 import and review procedure. The [Live decision](2026-11-28-live-reporting-boundaries.md)
 keeps task reporting independent of that build.
+
+Update, 2026-12-21: the canvas folder moved from `extensions/backlog-canvas`
+into the `backlog` plugin, and the plugin replaces the user-scope repo-folder
+install. The bundled UI and adapter are unchanged; the folder also gained the
+canvas icon. See
+[Ship the backlog skill and canvas as one plugin](2026-12-21-ship-backlog-as-one-plugin.md).

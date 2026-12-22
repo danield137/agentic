@@ -10,10 +10,10 @@ import { performance } from "node:perf_hooks";
 import { test } from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { parseBacklog } from "../extensions/backlog-canvas/backlog.mjs";
-import { liveBacklog, liveRules } from "../extensions/backlog-canvas/live-rules.mjs";
-import { changeLiveReport, liveKey, readLiveReport } from "../extensions/backlog-canvas/live-store.mjs";
-import { renderPage } from "../extensions/backlog-canvas/render.mjs";
+import { parseBacklog } from "../plugins/backlog/com.github.copilot/extensions/backlog-canvas/backlog.mjs";
+import { liveBacklog, liveRules } from "../plugins/backlog/com.github.copilot/extensions/backlog-canvas/live-rules.mjs";
+import { changeLiveReport, liveKey, readLiveReport } from "../plugins/backlog/com.github.copilot/extensions/backlog-canvas/live-store.mjs";
+import { renderPage } from "../plugins/backlog/com.github.copilot/extensions/backlog-canvas/render.mjs";
 
 const source = `# Release backlog
 
@@ -40,7 +40,8 @@ const update = { kind: "update", taskId: "DEPLOY031", stage: "validating", step:
 const headers = { "X-Backlog-Live": "1" };
 const markdownHeaders = { "X-Polr-Markdown": "1" };
 const mountedBacklog = "# Full-page trial\n\n* (current) [ ] **M1:** Deploy\n  * [ ] **DEPLOY031:** Verify retries\n";
-const shippedEntry = new URL("../extensions/backlog-canvas/extension.mjs", import.meta.url);
+const pluginRoot = new URL("../plugins/backlog/", import.meta.url);
+const shippedEntry = new URL("com.github.copilot/extensions/backlog-canvas/extension.mjs", pluginRoot);
 
 // Only the app transport is replaced. Its registered handlers and HTTP server run unchanged.
 const sdk = `export class CanvasError extends Error { constructor(code, message) { super(message); this.code = code; } }
@@ -294,7 +295,7 @@ test("only explicitly shared reports and diffs cross local sessions on the exact
 });
 
 test("the backlog template requires evidence only for its six Quality gate steps", async () => {
-    const template = await readFile(new URL("../skills/backlog/assets/templates/backlog.md", import.meta.url), "utf8");
+    const template = await readFile(new URL("skills/backlog/assets/templates/backlog.md", pluginRoot), "utf8");
     const { items } = liveBacklog(template).rules;
     assert.deepEqual(items.map(({ group, prompt }) => [group, prompt]), [
         ["quality", "Step 1: Benchmark"],
@@ -709,6 +710,27 @@ test("the adapter reads only linked ADRs within the workspace root", async (t) =
     await status(fetch(linked, { headers: markdownHeaders }), 404);
     const newAdr = url("adr/retry%20decision.md", new URL(next.url, panel.url));
     await json(fetch(newAdr, { headers: markdownHeaders }), 404);
+});
+
+test("the marketplace lists the plugin folder, and its manifest matches the entry", async () => {
+    const catalog = JSON.parse(await readFile(new URL("../.github/plugin/marketplace.json", import.meta.url), "utf8"));
+    const manifest = JSON.parse(await readFile(new URL("plugin.json", pluginRoot), "utf8"));
+    const listed = catalog.plugins.find(({ name }) => name === manifest.name);
+    assert.ok(listed && catalog.owner?.name, "The Copilot CLI requires a marketplace owner and a matching plugin entry.");
+    assert.equal(new URL(`../${listed.source.replace(/\/*$/, "/")}`, import.meta.url).href, pluginRoot.href);
+    assert.equal(`${manifest.name}@${catalog.name}`, "backlog@agentic");
+    assert.equal(manifest.$schema, "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json");
+    for (const field of ["version", "description"]) assert.equal(listed[field], manifest[field], `${field} differs`);
+    assert.match(await readFile(new URL("skills/backlog/SKILL.md", pluginRoot), "utf8"), /^---\nname: backlog\n/);
+});
+
+test("the canvas icon is a PNG inside the canvas folder", async (t) => {
+    const { open } = await setup(t, { shipped: true });
+    const { canvas } = await open("icon");
+    const icon = new URL(canvas.icon, shippedEntry);
+    assert.ok(icon.href.startsWith(new URL(".", shippedEntry).href), "The runtime rejects an icon outside the extension folder.");
+    assert.match(canvas.icon, /\.png$/);
+    assert.deepEqual([...(await readFile(icon)).subarray(0, 8)], [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 });
 
 test("every canvas file is below the repo-folder install size limit", async () => {
