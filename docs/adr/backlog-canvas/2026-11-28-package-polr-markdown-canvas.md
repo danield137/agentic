@@ -116,3 +116,7 @@ into the `backlog` plugin, and the plugin replaces the user-scope repo-folder
 install. The bundled UI and adapter are unchanged; the folder also gained the
 canvas icon. See
 [Ship the backlog skill and canvas as one plugin](2026-12-21-ship-backlog-as-one-plugin.md).
+
+Update, 2026-12-22: three tools replace the `read_backlog` and `edit_backlog`
+actions, and the bundled build opens backlogs in other formats. See
+[Let agents edit backlogs through tools](2026-12-22-edit-backlogs-with-agent-tools.md).

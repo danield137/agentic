@@ -2664,113 +2664,6 @@ ZodUnion.create = (types, params) => {
     ...processCreateParams(params)
   });
 };
-const getDiscriminator = (type) => {
-  if (type instanceof ZodLazy) {
-    return getDiscriminator(type.schema);
-  } else if (type instanceof ZodEffects) {
-    return getDiscriminator(type.innerType());
-  } else if (type instanceof ZodLiteral) {
-    return [type.value];
-  } else if (type instanceof ZodEnum) {
-    return type.options;
-  } else if (type instanceof ZodNativeEnum) {
-    return util.objectValues(type.enum);
-  } else if (type instanceof ZodDefault) {
-    return getDiscriminator(type._def.innerType);
-  } else if (type instanceof ZodUndefined) {
-    return [void 0];
-  } else if (type instanceof ZodNull) {
-    return [null];
-  } else if (type instanceof ZodOptional) {
-    return [void 0, ...getDiscriminator(type.unwrap())];
-  } else if (type instanceof ZodNullable) {
-    return [null, ...getDiscriminator(type.unwrap())];
-  } else if (type instanceof ZodBranded) {
-    return getDiscriminator(type.unwrap());
-  } else if (type instanceof ZodReadonly) {
-    return getDiscriminator(type.unwrap());
-  } else if (type instanceof ZodCatch) {
-    return getDiscriminator(type._def.innerType);
-  } else {
-    return [];
-  }
-};
-class ZodDiscriminatedUnion extends ZodType {
-  _parse(input) {
-    const { ctx } = this._processInputParams(input);
-    if (ctx.parsedType !== ZodParsedType.object) {
-      addIssueToContext(ctx, {
-        code: ZodIssueCode.invalid_type,
-        expected: ZodParsedType.object,
-        received: ctx.parsedType
-      });
-      return INVALID;
-    }
-    const discriminator = this.discriminator;
-    const discriminatorValue = ctx.data[discriminator];
-    const option = this.optionsMap.get(discriminatorValue);
-    if (!option) {
-      addIssueToContext(ctx, {
-        code: ZodIssueCode.invalid_union_discriminator,
-        options: Array.from(this.optionsMap.keys()),
-        path: [discriminator]
-      });
-      return INVALID;
-    }
-    if (ctx.common.async) {
-      return option._parseAsync({
-        data: ctx.data,
-        path: ctx.path,
-        parent: ctx
-      });
-    } else {
-      return option._parseSync({
-        data: ctx.data,
-        path: ctx.path,
-        parent: ctx
-      });
-    }
-  }
-  get discriminator() {
-    return this._def.discriminator;
-  }
-  get options() {
-    return this._def.options;
-  }
-  get optionsMap() {
-    return this._def.optionsMap;
-  }
-  /**
-   * The constructor of the discriminated union schema. Its behaviour is very similar to that of the normal z.union() constructor.
-   * However, it only allows a union of objects, all of which need to share a discriminator property. This property must
-   * have a different value for each object in the union.
-   * @param discriminator the name of the discriminator property
-   * @param types an array of object schemas
-   * @param params
-   */
-  static create(discriminator, options, params) {
-    const optionsMap = /* @__PURE__ */ new Map();
-    for (const type of options) {
-      const discriminatorValues = getDiscriminator(type.shape[discriminator]);
-      if (!discriminatorValues.length) {
-        throw new Error(`A discriminator value for key \`${discriminator}\` could not be extracted from all schema options`);
-      }
-      for (const value of discriminatorValues) {
-        if (optionsMap.has(value)) {
-          throw new Error(`Discriminator property ${String(discriminator)} has duplicate value ${String(value)}`);
-        }
-        optionsMap.set(value, type);
-      }
-    }
-    return new ZodDiscriminatedUnion({
-      typeName: ZodFirstPartyTypeKind.ZodDiscriminatedUnion,
-      discriminator,
-      options,
-      optionsMap,
-      ...processCreateParams(params)
-    });
-  }
-}
 function mergeValues(a, b) {
   const aType = getParsedType(a);
   const bType = getParsedType(b);
@@ -3671,26 +3564,19 @@ var ZodFirstPartyTypeKind;
   ZodFirstPartyTypeKind2["ZodReadonly"] = "ZodReadonly";
 })(ZodFirstPartyTypeKind || (ZodFirstPartyTypeKind = {}));
 const stringType = ZodString.create;
-const booleanType = ZodBoolean.create;
-ZodUndefined.create;
-ZodNull.create;
+const unknownType = ZodUnknown.create;
 ZodNever.create;
-ZodArray.create;
+const arrayType = ZodArray.create;
 const objectType = ZodObject.create;
 ZodObject.strictCreate;
 ZodUnion.create;
-const discriminatedUnionType = ZodDiscriminatedUnion.create;
 ZodIntersection.create;
 ZodTuple.create;
-ZodLazy.create;
 const literalType = ZodLiteral.create;
-ZodEnum.create;
-ZodNativeEnum.create;
+const enumType = ZodEnum.create;
 ZodPromise.create;
-ZodEffects.create;
 ZodOptional.create;
 ZodNullable.create;
-ZodEffects.createWithPreprocess;
 const emptyOptions = {};
 function toString(value, options) {
   const settings = emptyOptions;
@@ -5857,7 +5743,7 @@ const own$1 = {}.hasOwnProperty;
 function decodeNamedCharacterReference(value) {
   return own$1.call(characterEntities, value) ? characterEntities[value] : false;
 }
-function splice$1(list2, start, remove, items) {
+function splice(list2, start, remove, items) {
   const end = list2.length;
   let chunkStart = 0;
   let parameters;
@@ -5884,7 +5770,7 @@ function splice$1(list2, start, remove, items) {
 }
 function push(list2, items) {
   if (list2.length > 0) {
-    splice$1(list2, list2.length, 0, items);
+    splice(list2, list2.length, 0, items);
     return list2;
   }
   return items;
@@ -5924,7 +5810,7 @@ function constructs(existing, list2) {
   while (++index2 < list2.length) {
     (list2[index2].add === "after" ? existing : before).push(list2[index2]);
   }
-  splice$1(existing, 0, 0, before);
+  splice(existing, 0, 0, before);
 }
 function decodeNumericCharacterReference(value, base) {
   const code = Number.parseInt(value, base);
@@ -6089,7 +5975,7 @@ function initializeDocument(effects) {
         };
         index2++;
       }
-      splice$1(self.events, indexBeforeFlow + 1, 0, self.events.slice(indexBeforeExits));
+      splice(self.events, indexBeforeFlow + 1, 0, self.events.slice(indexBeforeExits));
       self.events.length = index2;
       return checkNewContainers(code);
     }
@@ -6200,7 +6086,7 @@ function initializeDocument(effects) {
         };
         index2++;
       }
-      splice$1(self.events, indexBeforeFlow + 1, 0, self.events.slice(indexBeforeExits));
+      splice(self.events, indexBeforeFlow + 1, 0, self.events.slice(indexBeforeExits));
       self.events.length = index2;
     }
   }
@@ -6327,7 +6213,7 @@ function resolveAllAttention(events, context) {
           } else {
             offset = 0;
           }
-          splice$1(events, open - 1, index2 - open + 3, nextEvents);
+          splice(events, open - 1, index2 - open + 3, nextEvents);
           index2 = open + nextEvents.length - offset - 2;
           break;
         }
@@ -7241,7 +7127,7 @@ function subtokenize(eventsArray) {
       }
     }
   }
-  splice$1(eventsArray, 0, Number.POSITIVE_INFINITY, events.slice(0));
+  splice(eventsArray, 0, Number.POSITIVE_INFINITY, events.slice(0));
   return !more;
 }
 function subcontent(events, eventIndex) {
@@ -7753,7 +7639,7 @@ function resolveHeadingAtx(events, context) {
       end: events[contentEnd][1].end,
       contentType: "text"
     };
-    splice$1(events, contentStart, contentEnd - contentStart + 1, [["enter", content2, context], ["enter", text2, context], ["exit", text2, context], ["exit", content2, context]]);
+    splice(events, contentStart, contentEnd - contentStart + 1, [["enter", content2, context], ["enter", text2, context], ["exit", text2, context], ["exit", content2, context]]);
   }
   return events;
 }
@@ -7882,7 +7768,7 @@ const htmlFlow = {
   resolveTo: resolveToHtmlFlow,
   tokenize: tokenizeHtmlFlow
 };
-const blankLineBefore = {
+const blankLineBefore$1 = {
   partial: true,
   tokenize: tokenizeBlankLineBefore
 };
@@ -8141,7 +8027,7 @@ function tokenizeHtmlFlow(effects, ok, nok) {
     }
     if (markdownLineEnding(code) && (marker === 6 || marker === 7)) {
       effects.exit("htmlFlowData");
-      return effects.check(blankLineBefore, continuationAfter, continuationStart)(code);
+      return effects.check(blankLineBefore$1, continuationAfter, continuationStart)(code);
     }
     if (code === null || markdownLineEnding(code)) {
       effects.exit("htmlFlowData");
@@ -8585,7 +8471,7 @@ function resolveAllLabelEnd(events) {
     }
   }
   if (events.length !== newEvents.length) {
-    splice$1(events, 0, events.length, newEvents);
+    splice(events, 0, events.length, newEvents);
   }
   return events;
 }
@@ -8651,7 +8537,7 @@ function resolveToLabelEnd(events, context) {
   media = push(media, [["exit", text2, context], events[close - 2], events[close - 1], ["exit", label, context]]);
   media = push(media, events.slice(close + 1));
   media = push(media, [["exit", group, context]]);
-  splice$1(events, open, events.length, media);
+  splice(events, open, events.length, media);
   return events;
 }
 function tokenizeLabelEnd(effects, ok, nok) {
@@ -8830,7 +8716,7 @@ function tokenizeLabelStartLink(effects, ok, nok) {
     return code === 94 && "_hiddenFootnoteSupport" in self.parser.constructs ? nok(code) : ok(code);
   }
 }
-const lineEnding = {
+const lineEnding$1 = {
   name: "lineEnding",
   tokenize: tokenizeLineEnding
 };
@@ -9138,7 +9024,7 @@ const resolver = {
   resolveAll: createResolver()
 };
 const string$1 = initializeFactory("string");
-const text$1 = initializeFactory("text");
+const text$2 = initializeFactory("text");
 function initializeFactory(field) {
   return {
     resolveAll: createResolver(field === "text" ? resolveAllLineSuffixes : void 0),
@@ -9309,10 +9195,10 @@ const string = {
   [38]: characterReference,
   [92]: characterEscape
 };
-const text = {
-  [-5]: lineEnding,
-  [-4]: lineEnding,
-  [-3]: lineEnding,
+const text$1 = {
+  [-5]: lineEnding$1,
+  [-4]: lineEnding$1,
+  [-3]: lineEnding$1,
   [33]: labelStartImage,
   [38]: characterReference,
   [42]: attention,
@@ -9342,7 +9228,7 @@ const defaultConstructs = /* @__PURE__ */ Object.freeze(/* @__PURE__ */ Object.d
   flowInitial,
   insideSpan,
   string,
-  text
+  text: text$1
 }, Symbol.toStringTag, { value: "Module" }));
 function createTokenizer(parser, initialize, from) {
   let point2 = {
@@ -9562,7 +9448,7 @@ function createTokenizer(parser, initialize, from) {
       resolveAllConstructs.push(construct);
     }
     if (construct.resolve) {
-      splice$1(context.events, from2, context.events.length - from2, construct.resolve(context.events.slice(from2), context));
+      splice(context.events, from2, context.events.length - from2, construct.resolve(context.events.slice(from2), context));
     }
     if (construct.resolveTo) {
       context.events = construct.resolveTo(context.events, context);
@@ -9672,7 +9558,7 @@ function parse(options) {
     flow: create(flow$1),
     lazy: {},
     string: create(string$1),
-    text: create(text$1)
+    text: create(text$2)
   };
   return parser;
   function create(initial) {
@@ -10513,13 +10399,89 @@ class MarkdownBacklogError extends Error {
     this.status = status;
   }
 }
-const TASK_ID = "[A-Z]+(?:_[A-Z]+)*[0-9]{3}";
+const SETTINGS = ["milestone", "task", "needs-person", "current", "next"];
+const MILESTONE_PATTERN = /^(#{1,6}) ((?:[^{}]*\{id\})?[^{}]*)\{title\}$/;
+const TASK_PATTERN = /^[-*+] \[ \] ([^{}]*\{id\}[^{}]*)\{title\}( \{details\})?$/;
+const YAML_LINE = /^(?!\s*- \[[ xX-]\]\s)(?:\s|#|-(?:\s|$)|[\]}]|$|.*:(?:\s|$))/;
+const QUOTED = /^(?:"([^"\\]*)"|'([^']*)')(?:\s+#.*)?$/;
+const NOT_PLAIN = /^[-?:,[\]{}#&*!|>'"%@`]|:(?:\s|$)/;
+function refuse$1(message) {
+  throw new MarkdownBacklogError(422, `The legend in this file's front matter can't be used: ${message}`);
+}
+function readFrontMatter(text2) {
+  const opening = /^---[ \t]*(?:\r\n|\r|\n)/.exec(text2)?.[0];
+  if (!opening) return "";
+  let end = opening.length;
+  let hasLegend = false;
+  for (const [line] of text2.slice(end).matchAll(/[^\r\n]*(?:\r\n|\r|\n|$)/g)) {
+    end += line.length;
+    if (line.trimEnd() === "---") return hasLegend ? text2.slice(0, end) : "";
+    hasLegend ||= line.startsWith("legend:");
+    if (hasLegend && !YAML_LINE.test(line)) break;
+  }
+  return hasLegend ? refuse$1("end the front matter with a line of --- before the text.") : "";
+}
+function readValue(text2) {
+  const quoted = QUOTED.exec(text2);
+  if (quoted) return quoted[1] ?? quoted[2];
+  const plain = text2.replace(/\s#.*$/, "").trimEnd();
+  return NOT_PLAIN.test(plain) ? null : plain;
+}
+function readSettings(frontMatter) {
+  const lines = frontMatter.split(/\r\n|\r|\n/);
+  const start = lines.findIndex((line) => line.startsWith("legend:"));
+  if (start < 0) return null;
+  if (!/^legend:\s*(?:#.*)?$/.test(lines[start])) refuse$1("put its settings on indented lines under legend:.");
+  const settings = /* @__PURE__ */ new Map();
+  for (const line of lines.slice(start + 1)) {
+    if (/^\s*(?:#.*)?$/.test(line)) continue;
+    if (/^\S/.test(line)) break;
+    const [, name, text2] = /^([^\s:]+):(?:\s+(.*))?$/.exec(line.trim()) ?? refuse$1(`"${line.trim()}" isn't a setting.`);
+    if (!SETTINGS.includes(name)) refuse$1(`${name} isn't a setting. Use ${SETTINGS.join(", ")}.`);
+    if (!text2) continue;
+    settings.set(name, readValue(text2) ?? refuse$1(`put the value of ${name} in quotes, without escapes such as \\n or ''.`));
+  }
+  return settings;
+}
+function literal(text2) {
+  return text2.replace(/[\\^$.*+?()[\]{}|]/g, String.raw`\$&`).replace(/\s+/g, String.raw`\s+`);
+}
+function withId(pattern, idPattern) {
+  const [before, after] = pattern.split("{id}");
+  return after === void 0 ? `()${literal(before)}` : `${literal(before)}(${idPattern})${literal(after)}`;
+}
+function readLegend(frontMatter) {
+  const settings = readSettings(frontMatter);
+  if (!settings) return null;
+  const milestone2 = MILESTONE_PATTERN.exec(settings.get("milestone") ?? "") ?? refuse$1('milestone must look like "## {id} - {title}". {id} is optional.');
+  const task2 = TASK_PATTERN.exec(settings.get("task") ?? "") ?? refuse$1('task must look like "- [ ] **{id}** {title} {details}". {details} is optional.');
+  const person = settings.get("needs-person");
+  const mark = person ? String.raw`(?:(${literal(person)})\s+)?` : "()";
+  return {
+    milestone: new RegExp(`^${withId(milestone2[2], ".+?")}(.+)$`),
+    depth: milestone2[1].length,
+    task: new RegExp(String.raw`^[-*+]\s+\[([ xX-])\]\s+${mark}${withId(task2[1], String.raw`[^\s*]+`)}(\S(?:.*\S)?)\s*$`),
+    details: task2[2] !== void 0,
+    current: settings.get("current"),
+    next: settings.get("next")
+  };
+}
+const AREA = "[A-Z]+(?:_[A-Z]+)*";
+const TASK_ID = `${AREA}[0-9]{3}`;
 const MILESTONE = /^[-*+][ \t]+\((current|next|future|done)\)[ \t]+\[([ xX-])\][ \t]+\*\*(M\d+):\*\*[ \t]+(.+?)\s*$/;
 const TASK = new RegExp(String.raw`^[-*+][ \t]+\[([ xX-])\][ \t]+\*\*(${TASK_ID}):\*\*[ \t]+(.+?)\s*$`);
-const TASK_FIELD = /^[-*+] +(Note|Depends on|ADR): +(.+?)\s*$/;
+const TASK_FIELD = /^([-*+] +(Note|Depends on|ADR): +)(.+?)\s*$/;
+const AREA_HEADER = /^\|\s*Area\s*\|\s*Covers\s*\|\s*$/i;
+const AREA_DIVIDER = /^\|\s*:?-+:?\s*\|\s*:?-+:?\s*\|\s*$/;
+const AREA_ROW = new RegExp(String.raw`^\|\s*(\`?)(${AREA})\1\s*\|\s*(.*?)\s*\|\s*$`);
 const TASK_REF = new RegExp("^`(" + TASK_ID + ")`$");
 const ADR_LINK = /^\[([^\]]+)\]\(([^)]+)\)$/;
 const ACTIVE_PREAMBLE = /* @__PURE__ */ new Set(["Quality gate", "Work protocol", "Response format"]);
+const CHECKBOX = /^(?:[-*+]|\d+[.)])\s+\[(?:[xX]|[^\w\]])?\]/;
+const LISTED_CHECKBOX = /^[\s>]*(?:[-*+]|\d+[.)])\s*(?:\([^()[\]]*\)\s*)?\[(?:[xX]|[^\w\]])?\](?![([])|\[[ \t]+\](?![([])/u;
+const COMMENT = /<!--(?:(?!<!--|-->)[^])*-->/g;
+const TITLE_END = /(?:;(?<!&#?\w+;)|:(?<!\s:[\w+-]+:))(?=\s+\S)|\.(?=\s+[^\s\p{Ll}])/uy;
+const MAX_LISTED_LINES = 10;
 function checkboxState(checkbox) {
   return checkbox === "-" || checkbox === " " ? checkbox : "x";
 }
@@ -10574,12 +10536,53 @@ function parseLine(text2, item, pattern) {
     }
   };
 }
-function addTaskField(text2, item, fields) {
+function listLines(lines) {
+  const more = lines.length > MAX_LISTED_LINES ? `, and ${lines.length - MAX_LISTED_LINES} more` : "";
+  return lines.slice(0, MAX_LISTED_LINES).join(", ") + more;
+}
+function blank(source) {
+  return source.replace(/[^\r\n]/g, " ");
+}
+function visibleSource(text2, item) {
+  let visible = "";
+  let from = item.position.start.offset;
+  function visit(node2) {
+    const start = node2.position.start.offset;
+    if (node2.type === "inlineCode" || node2.type === "code" && /[`~]/.test(text2[start])) {
+      const end = node2.position.end.offset;
+      visible += text2.slice(from, start) + blank(text2.slice(start, end));
+      from = end;
+    } else if ("children" in node2) {
+      node2.children.forEach(visit);
+    }
+  }
+  visit(item);
+  return (visible + text2.slice(from, item.position.end.offset)).replace(COMMENT, blank);
+}
+function addMissedLines(text2, item, shown, missed) {
+  let { line } = item.position.start;
+  let offset = item.position.start.offset;
+  for (const source of visibleSource(text2, item).split(/(?<=\n|\r(?!\n))/)) {
+    const checkbox = LISTED_CHECKBOX.exec(source)?.[0];
+    if (checkbox && !shown.has(offset)) missed.push({ offset, line, open: !/[xX-]\]$/.test(checkbox) });
+    offset += source.length;
+    line++;
+  }
+}
+function shownLines(text2, milestones) {
+  return new Set(milestones.flatMap(({ source, tasks }) => [
+    source.checkbox,
+    ...tasks.flatMap((task2) => [task2.source.checkbox, ...task2.fieldValues.map(({ value }) => value.start)])
+  ]).map((offset) => lineStart(text2, offset)));
+}
+function addTaskField(text2, item, fields, values) {
   const offset = item.position?.start.offset;
   if (offset === void 0 || item.children.length !== 1 || item.children[0].type !== "paragraph" || item.position?.start.line !== item.position?.end.line || text2.slice(lineStart(text2, offset), offset) !== "    ") return false;
   const match = TASK_FIELD.exec(firstLine(text2, offset));
   if (!match) return false;
-  const [, field, value] = match;
+  const [, prefix, field, value] = match;
+  const start = offset + prefix.length;
+  values.push({ name: field, value: { start, end: start + value.length } });
   if (field === "Note") {
     fields.notes.push(value);
   } else if (field === "Depends on") {
@@ -10595,6 +10598,7 @@ function addTaskField(text2, item, fields) {
 }
 function readTaskFields(text2, item) {
   const fields = { notes: [], dependsOn: [], adrs: [] };
+  const fieldValues = [];
   let canMove = true;
   for (const child of item.children.slice(1)) {
     if (child.type !== "list" || child.ordered) {
@@ -10602,28 +10606,32 @@ function readTaskFields(text2, item) {
       continue;
     }
     for (const field of child.children) {
-      if (!addTaskField(text2, field, fields)) canMove = false;
+      if (!addTaskField(text2, field, fields, fieldValues)) canMove = false;
     }
   }
-  return { fields: fields.notes.length || fields.dependsOn.length || fields.adrs.length ? fields : void 0, canMove };
+  return {
+    fields: fields.notes.length || fields.dependsOn.length || fields.adrs.length ? fields : void 0,
+    fieldValues,
+    canMove
+  };
 }
 function parseTask(text2, item) {
   const parsed = parseLine(text2, item, TASK);
   if (!parsed) return null;
   const [checkbox, id2, title] = parsed.fields;
-  const { fields, canMove } = readTaskFields(text2, item);
+  const { fields, fieldValues, canMove } = readTaskFields(text2, item);
   const start = lineStart(text2, item.position.start.offset);
   const end = afterLine(text2, item.position.end.offset, true);
   if (end !== null && text2.slice(start, item.position.start.offset) === "  " && parsed.paragraph.position?.start.line === parsed.paragraph.position?.end.line && canMove) {
     parsed.source.block = { start, end };
   }
-  return { task: { id: id2, title, checkbox: checkboxState(checkbox), fields }, source: parsed.source };
+  return { task: { id: id2, title, checkbox: checkboxState(checkbox), fields }, source: parsed.source, fieldValues };
 }
 function parseMilestone(text2, item, archive) {
   const parsed = parseLine(text2, item, MILESTONE);
   if (!parsed || lineStart(text2, item.position.start.offset) !== item.position.start.offset) return null;
-  const [phase, checkbox, id2, title] = parsed.fields;
-  if (phase === "done" !== archive) return null;
+  const [phase2, checkbox, id2, title] = parsed.fields;
+  if (phase2 === "done" !== archive) return null;
   const lists = item.children.filter((child) => child.type === "list").filter((list2) => !list2.ordered);
   const tasks = lists.flatMap((list2) => list2.children.flatMap((child) => parseTask(text2, child) ?? []));
   const headerEnd = afterLine(text2, parsed.source.title.end);
@@ -10635,15 +10643,17 @@ function parseMilestone(text2, item, archive) {
     return true;
   });
   const canMoveTasks = !archive && checkbox === " " && plainList && contiguous && headerEnd !== null && parsed.paragraph.position?.start.line === parsed.paragraph.position?.end.line;
+  const blockEnd = afterLine(text2, item.position.end.offset, true);
+  parsed.source.block = blockEnd === null ? null : { start: item.position.start.offset, end: blockEnd };
   return {
     milestone: {
       key: `milestone:${id2}`,
       id: id2,
       title,
       checkbox: checkboxState(checkbox),
-      phase,
+      phase: phase2,
       canMoveTasks,
-      tasks: tasks.map(({ task }) => task)
+      tasks: tasks.map(({ task: task2 }) => task2)
     },
     tasks,
     source: parsed.source,
@@ -10658,126 +10668,724 @@ function sectionName(node2) {
 function checkTaskIds(milestones) {
   const ids = /* @__PURE__ */ new Set();
   for (const { tasks } of milestones) {
-    for (const { task } of tasks) {
-      if (ids.has(task.id)) throw new MarkdownBacklogError(422, `Duplicate task ID ${task.id}. Fix the file before editing.`);
-      ids.add(task.id);
+    for (const { task: task2 } of tasks) {
+      if (ids.has(task2.id)) throw new MarkdownBacklogError(422, `Duplicate task ID ${task2.id}. Fix the file before editing.`);
+      ids.add(task2.id);
     }
   }
 }
+function readAreas(text2, paragraph) {
+  const start = paragraph.position?.start.offset;
+  const end = paragraph.position?.end.offset;
+  if (start === void 0 || end === void 0) return null;
+  const lines = text2.slice(start, end).split(/\r\n|\r|\n/);
+  if (!AREA_HEADER.test(lines[0]) || !AREA_DIVIDER.test(lines[1] ?? "")) return null;
+  const rows = [];
+  let backticks = true;
+  for (const line of lines.slice(2)) {
+    if (!line.startsWith("|")) return null;
+    const match = AREA_ROW.exec(line);
+    if (!match) continue;
+    rows.push({ code: match[2], covers: match[3] });
+    backticks = match[1] === "`";
+  }
+  const tableEnd = afterLine(text2, end, true);
+  return tableEnd === null ? null : { rows, end: tableEnd, backticks };
+}
+function milestoneKey(keys, group) {
+  const occurrence = (keys.get(group) ?? 0) + 1;
+  keys.set(group, occurrence);
+  return `${group}:${occurrence}`;
+}
+function titleEnd(text2, paragraph, start) {
+  let depth = 0;
+  for (const node2 of paragraph.children) {
+    if (node2.type !== "text") continue;
+    const last = Math.min(text2.length, node2.position.end.offset);
+    for (let i = Math.max(start, node2.position.start.offset); i < last; i++) {
+      if (text2[i] === "(" || text2[i] === "[") depth++;
+      else if (text2[i] === ")" || text2[i] === "]") depth = Math.max(0, depth - 1);
+      TITLE_END.lastIndex = i;
+      if (!depth && i > start && TITLE_END.test(text2)) return text2.slice(0, i).trimEnd().length;
+    }
+  }
+  return text2.length;
+}
+function readDetails(text2, item, start) {
+  const indent = item.children[0].position.start.column - 1;
+  const [first, ...nested] = text2.slice(start, item.position.end.offset).split(/\r\n|\r|\n/);
+  return [first.trimStart().replace(/^[.:;]/, ""), ...nested.map((line) => line.slice(Math.min(indent, line.search(/\S|$/))))].join("\n").trim();
+}
+function parseLegendTask(text2, item, legend) {
+  const parsed = parseLine(text2, item, legend.task);
+  if (!parsed) return null;
+  const { source, source: { title: range }, paragraph, fields: [checkbox, person, id2] } = parsed;
+  const toParagraphEnd = text2.slice(0, paragraph.position.end.offset).trimEnd();
+  range.end = legend.details ? titleEnd(toParagraphEnd, paragraph, range.start) : toParagraphEnd.length;
+  const title = text2.slice(range.start, range.end).split(/\r\n|\r|\n/).map((line) => line.trim()).join(" ");
+  const details = readDetails(text2, item, range.end);
+  const task2 = {
+    id: id2,
+    title,
+    checkbox: checkboxState(checkbox),
+    fields: details ? { notes: [details], dependsOn: [], adrs: [] } : void 0
+  };
+  if (person) task2.needsPerson = true;
+  return { task: task2, source, fieldValues: [] };
+}
+function readLegendTasks(text2, blocks, legend, tasks, missed) {
+  for (const block of blocks) {
+    if (block.type === "blockquote") readLegendTasks(text2, block.children, legend, tasks, missed);
+    if (block.type !== "list") continue;
+    for (const item of block.children) {
+      const task2 = parseLegendTask(text2, item, legend);
+      if (task2) tasks.push(task2);
+      else if (CHECKBOX.test(firstLine(text2, item.position.start.offset))) missed.push(item.position.start.line);
+      readLegendTasks(text2, item.children, legend, tasks, task2 ? [] : missed);
+    }
+  }
+}
+function headingText(text2, { children }) {
+  if (!children.length) return "";
+  return text2.slice(children[0].position.start.offset, children.at(-1).position.end.offset).replace(/\s+/g, " ");
+}
+function readLegendSections(text2, blocks, legend) {
+  const sections = [{ heading: "Backlog", archived: false, tasks: [] }];
+  const missed = [];
+  let archiveDepth = Infinity;
+  for (const block of blocks) {
+    if (block.type === "heading" && block.depth <= legend.depth) {
+      const heading = headingText(text2, block);
+      if (block.depth <= archiveDepth) archiveDepth = heading === "Archive" ? block.depth : Infinity;
+      sections.push({ heading, archived: archiveDepth !== Infinity, tasks: [] });
+    } else {
+      readLegendTasks(text2, [block], legend, sections.at(-1).tasks, missed);
+    }
+  }
+  return { sections: sections.filter(({ tasks }) => tasks.length), missed };
+}
+function legendPhase(name, legend) {
+  if (name === legend.current) return "current";
+  return name === legend.next ? "next" : "future";
+}
+function legendMilestone({ heading, archived, tasks }, legend, keys) {
+  const [, id2 = "", title = heading] = legend.milestone.exec(heading) ?? [];
+  return {
+    milestone: {
+      key: milestoneKey(keys, `${archived ? "archive" : "active"}:${heading}`),
+      id: id2,
+      title,
+      checkbox: archived ? "x" : " ",
+      phase: archived ? "done" : legendPhase(id2 || heading, legend),
+      canMoveTasks: false,
+      tasks: tasks.map(({ task: task2 }) => task2)
+    },
+    // Milestones in these files aren't edited, so their place in the text isn't needed.
+    source: { title: { start: 0, end: 0 }, checkbox: 0, links: [], block: null },
+    tasks,
+    tasksStart: null
+  };
+}
+function legendWarnings(legend, milestones, missed) {
+  const phases = new Set(milestones.map(({ milestone: milestone2 }) => milestone2.phase));
+  const warnings = ["current", "next"].filter((phase2) => legend[phase2] !== void 0 && !phases.has(phase2)).map((phase2) => `The legend's ${phase2} milestone, "${legend[phase2]}", wasn't found. Use the ID of an active milestone with tasks, or its heading if it has no ID.`);
+  if (!missed.length) return warnings;
+  return [...warnings, `These lines have a checkbox but don't match the legend's task, so they aren't shown: ${listLines(missed)}.`];
+}
+function parseWithLegend(text2, head, blocks, legend) {
+  const { sections, missed } = readLegendSections(text2, blocks, legend);
+  if (!sections.length) throw new MarkdownBacklogError(422, "No line in this file matches the legend's task.");
+  const keys = /* @__PURE__ */ new Map();
+  const milestones = sections.map((section) => legendMilestone(section, legend, keys)).sort((a, b) => Number(!a.milestone.id) - Number(!b.milestone.id));
+  checkTaskIds(milestones);
+  const headLines = head.split(/\r\n|\r|\n/).length - 1;
+  const introEnd = blocks.find((block, index2) => block.type === "thematicBreak" || block.type === "heading" && (index2 > 0 || block.depth > 1))?.position?.start.offset;
+  return {
+    text: text2,
+    head,
+    intro: text2.slice(0, introEnd),
+    milestones,
+    areas: null,
+    archive: null,
+    hasLegend: true,
+    missed: [],
+    warnings: legendWarnings(legend, milestones, missed.map((line) => line + headLines))
+  };
+}
 function parseBacklog(source) {
   const bom = source.startsWith("\uFEFF") ? "\uFEFF" : "";
-  const text2 = source.slice(bom.length);
+  const head = bom + readFrontMatter(source.slice(bom.length));
+  const text2 = source.slice(head.length);
+  const legend = readLegend(head);
   const blocks = fromMarkdown(text2).children;
+  if (legend) return parseWithLegend(text2, head, blocks, legend);
   const milestones = [];
   const keys = /* @__PURE__ */ new Map();
   let region = blocks.some((block) => ACTIVE_PREAMBLE.has(sectionName(block) ?? "")) ? "other" : "active";
   let introEnd;
+  let section;
+  let areas = null;
+  let archive = null;
+  const missed = [];
+  let previous2;
   for (const [index2, block] of blocks.entries()) {
     if (index2 === 0 && block.type === "heading" && block.depth === 1) continue;
     if (block.type === "heading" || block.type === "thematicBreak") introEnd ??= block.position?.start.offset;
     if (block.type === "heading") {
-      const name = sectionName(block);
-      region = name === "Archive" ? "archive" : ACTIVE_PREAMBLE.has(name ?? "") ? "active" : "other";
+      section = sectionName(block);
+      region = section === "Archive" ? "archive" : ACTIVE_PREAMBLE.has(section ?? "") ? "active" : "other";
+      if (region === "archive" && !archive) {
+        archive = { start: (previous2?.type === "thematicBreak" ? previous2 : block).position.start.offset, end: 0 };
+      }
     }
-    if (region === "other" || block.type !== "list" || block.ordered) continue;
+    if (region === "archive" && archive) archive.end = block.position.end.offset;
+    previous2 = block;
+    if (section === "Task areas" && block.type === "paragraph") areas ??= readAreas(text2, block);
+    if (block.type !== "list" || block.ordered || !block.children.some((item) => MILESTONE.test(firstLine(text2, item.position.start.offset)))) continue;
+    const before = milestones.length;
+    const mixed = [];
     for (const item of block.children) {
-      const parsed = parseMilestone(text2, item, region === "archive");
+      const parsed = region === "other" ? null : parseMilestone(text2, item, region === "archive");
+      if (!parsed?.milestone.canMoveTasks) mixed.push(item);
       if (!parsed) continue;
-      const milestone = parsed.milestone;
-      const group = `${region}:${milestone.id}`;
-      const occurrence = (keys.get(group) ?? 0) + 1;
-      keys.set(group, occurrence);
-      milestone.key = `${group}:${occurrence}`;
+      parsed.milestone.key = milestoneKey(keys, `${region}:${parsed.milestone.id}`);
       milestones.push(parsed);
       introEnd ??= item.position?.start.offset;
     }
+    const shown = mixed.length ? shownLines(text2, milestones.slice(before)) : /* @__PURE__ */ new Set();
+    for (const item of mixed) addMissedLines(text2, item, shown, missed);
   }
   if (milestones.length === 0) {
-    throw new MarkdownBacklogError(422, "No supported backlog milestones found. Use the backlog-skill Markdown format.");
+    throw new MarkdownBacklogError(422, "No supported backlog milestones found. Use the backlog-skill Markdown format, or describe the file's own format with a legend in front matter at the very top of the file.");
   }
   checkTaskIds(milestones);
-  return { text: text2, bom, intro: text2.slice(0, introEnd), milestones };
+  const warnings = missed.length ? [`These lines have a checkbox but don't match the backlog skill's format, so they aren't shown: ${listLines(missed.map(({ line }) => line))}.`] : [];
+  return { text: text2, head, intro: text2.slice(0, introEnd), milestones, areas, archive, hasLegend: false, missed, warnings };
 }
-function findItem(backlog, id2) {
-  for (const owner of backlog.milestones) {
-    if (owner.milestone.key === id2) return { owner, item: owner.milestone, source: owner.source, isTask: false };
-    const task = owner.tasks.find((entry) => entry.task.id === id2);
-    if (task) return { owner, item: task.task, source: task.source, isTask: true };
-  }
-  throw new MarkdownBacklogError(422, "This item is not in the selected backlog.");
+const PHASES = ["current", "next", "future"];
+const READ_ONLY = "Archive entries are read-only.";
+const PLAIN_LIST = "Tasks can only be added, moved, or deleted in open milestones with plain, contiguous task lists.";
+const FINAL_NEWLINE = "This edit requires a final newline in the Markdown file.";
+const CHANGED_STRUCTURE = "This edit would change the Markdown structure.";
+const RENAME_LINKS = "Renaming must leave the item's existing Markdown links unchanged.";
+const LEGEND_LIMIT = "This backlog has a legend, so only a task's checkbox and title can change here. Edit the file for anything else.";
+const LEGEND_TITLE = `This title would end in the wrong place. Close every bracket, and don't put a space after ".", ":", or ";".`;
+const TASK_INDENT = "  ";
+const FIELD_INDENT = "    ";
+const BLANK_LINE = /[ \t]*(?:\r\n|\r|\n)/y;
+function refuse(message) {
+  throw new MarkdownBacklogError(422, message);
 }
-function splice(text2, { start, end }, value) {
-  return text2.slice(0, start) + value + text2.slice(end);
+function checkLine(value, what) {
+  if (!value.trim() || value !== value.trim() || /[\r\n\0\uD800-\uDFFF]/u.test(value)) {
+    refuse(`Enter a nonempty, single-line ${what} without outer spaces.`);
+  }
+  return value;
 }
-function updateItem(backlog, edit) {
-  const { owner, item, source, isTask } = findItem(backlog, edit.id);
-  if (owner.milestone.phase === "done") throw new MarkdownBacklogError(422, "Archive entries are read-only.");
-  let text2 = backlog.text;
-  let parsed;
-  if (edit.title !== void 0 && edit.title !== item.title) {
-    if (!edit.title.trim() || edit.title !== edit.title.trim() || /[\r\n\0\uD800-\uDFFF]/u.test(edit.title)) {
-      throw new MarkdownBacklogError(422, "Enter a nonempty, single-line title without outer spaces.");
-    }
-    text2 = splice(text2, source.title, edit.title);
-    parsed = parseBacklog(backlog.bom + text2);
-    const updated = findItem(parsed, edit.id);
-    if (updated.item.title !== edit.title || JSON.stringify(updated.source.links) !== JSON.stringify(source.links)) {
-      throw new MarkdownBacklogError(422, "Renaming must leave the item's existing Markdown links unchanged.");
-    }
+function applySplices(text2, splices) {
+  const ordered = [...splices].sort((a, b) => a.start - b.start || a.end - b.end);
+  let result = "";
+  let position2 = 0;
+  for (const { start, end, value } of ordered) {
+    if (start < position2) throw new Error("Overlapping Markdown edits.");
+    result += text2.slice(position2, start) + value;
+    position2 = end;
   }
-  if (edit.completed === void 0) return { text: text2, parsed };
-  if (!isTask || item.checkbox === "-" || owner.milestone.checkbox !== " ") {
-    throw new MarkdownBacklogError(422, "Only non-skipped tasks in open milestones can be completed or reopened.");
-  }
-  if (edit.completed === (item.checkbox === "x")) return { text: text2, parsed };
-  return { text: splice(text2, { start: source.checkbox, end: source.checkbox + 1 }, edit.completed ? "x" : " ") };
+  return result + text2.slice(position2);
 }
-function moveTask(backlog, edit) {
-  const { owner, source } = findItem(backlog, edit.id);
-  const target = backlog.milestones.find((entry) => entry.milestone.key === edit.milestoneId);
-  if (!target) throw new MarkdownBacklogError(422, "Move target not found. Use the milestone key from the backlog snapshot.");
-  if (owner.tasksStart === null || !source.block || target.tasksStart === null) {
-    throw new MarkdownBacklogError(422, "Tasks can only move between open milestones with plain, contiguous task lists.");
+function lineEnding(text2, offset) {
+  if (text2[offset - 1] === "\n") return text2[offset - 2] === "\r" ? "\r\n" : "\n";
+  if (text2[offset - 1] === "\r") return "\r";
+  return /\r\n|\r|\n/.exec(text2)?.[0] ?? "\n";
+}
+function requireLineStart(text2, offset) {
+  if (offset > 0 && text2[offset - 1] !== "\n" && text2[offset - 1] !== "\r") refuse(FINAL_NEWLINE);
+  return offset;
+}
+function blankLineAt(text2, offset) {
+  BLANK_LINE.lastIndex = offset;
+  return BLANK_LINE.exec(text2)?.[0].length ?? 0;
+}
+function blankLineBefore(text2, offset) {
+  let end = offset;
+  if (text2[end - 1] === "\n") end--;
+  if (text2[end - 1] === "\r") end--;
+  if (end === offset) return 0;
+  const start = lineStart(text2, end);
+  return /^[ \t]*$/.test(text2.slice(start, end)) ? offset - start : 0;
+}
+function removeBlock(backlog, target) {
+  const { text: text2, milestones } = backlog;
+  const block = blockOf(target);
+  const after = blankLineAt(text2, block.end);
+  const before = blankLineBefore(text2, block.start);
+  const followed = milestones.some(({ source }) => source.block?.start === block.end + after);
+  const preceded = milestones.some(({ source }) => source.block?.end === block.start - before);
+  if (!followed && (preceded || !after && block.end === text2.length)) {
+    return { start: block.start - before, end: block.end, value: "" };
   }
-  if (edit.afterId === edit.id && owner === target) return backlog;
-  const destination = edit.afterId === null ? target.tasksStart : target.tasks.find(({ task }) => task.id === edit.afterId)?.source.block?.end;
-  if (destination === void 0) throw new MarkdownBacklogError(422, "The move target is not in that milestone.");
-  const { start, end } = source.block;
-  if (owner === target && destination === start) return backlog;
-  if (!/[\r\n]/.test(backlog.text[end - 1]) || !/[\r\n]/.test(backlog.text[destination - 1])) {
-    throw new MarkdownBacklogError(422, "This move requires a final newline in the Markdown file.");
-  }
-  const without = splice(backlog.text, source.block, "");
-  const offset = destination > start ? destination - (end - start) : destination;
-  const block = backlog.text.slice(start, end);
-  const updated = splice(without, { start: offset, end: offset }, block);
-  const parsed = parseBacklog(backlog.bom + updated);
-  const { owner: moved, source: movedSource } = findItem(parsed, edit.id);
-  const index2 = moved.tasks.findIndex(({ task }) => task.id === edit.id);
-  const movedBlock = movedSource.block;
-  if (moved.milestone.key !== edit.milestoneId || (moved.tasks[index2 - 1]?.task.id ?? null) !== edit.afterId || !movedBlock || updated.slice(movedBlock.start, movedBlock.end) !== block) {
-    throw new MarkdownBacklogError(422, "This move would change the Markdown structure.");
+  return { start: block.start, end: block.end + after, value: "" };
+}
+function blockOf({ source }) {
+  return source.block ?? refuse(CHANGED_STRUCTURE);
+}
+function relativeTo(block, range, value) {
+  return { start: range.start - block.start, end: range.end - block.start, value };
+}
+function shapes(backlog) {
+  return backlog.milestones.map(({ milestone: milestone2 }) => milestone2);
+}
+function outline(milestones) {
+  return JSON.stringify(milestones.map(({ id: id2, title, checkbox, phase: phase2, canMoveTasks, tasks }) => [
+    id2,
+    title,
+    checkbox,
+    phase2,
+    canMoveTasks,
+    tasks.map(({ id: id22, title: title2, checkbox: checkbox2, fields }) => [
+      id22,
+      title2,
+      checkbox2,
+      fields?.notes ?? [],
+      fields?.dependsOn ?? [],
+      (fields?.adrs ?? []).map(({ label, destination }) => [label, destination])
+    ])
+  ]));
+}
+function reparse(backlog, text2, expected, areas = backlog.areas?.rows ?? []) {
+  const parsed = parseBacklog(backlog.head + text2);
+  if (parsed.intro !== backlog.intro || outline(shapes(parsed)) !== outline(expected) || JSON.stringify(parsed.areas?.rows ?? []) !== JSON.stringify(areas)) {
+    refuse(CHANGED_STRUCTURE);
   }
   return parsed;
 }
+function unchanged(backlog, id2) {
+  return { text: backlog.text, parsed: backlog, id: id2 };
+}
+function requireSameLinks(before, after) {
+  if (JSON.stringify(after.links) !== JSON.stringify(before.links)) refuse(RENAME_LINKS);
+}
+function rename(backlog, source, title, id2, find) {
+  const text2 = applySplices(backlog.text, [{ ...source.title, value: title }]);
+  const parsed = parseBacklog(backlog.head + text2);
+  const updated = find(parsed);
+  if (updated.title !== title) refuse(backlog.hasLegend ? LEGEND_TITLE : RENAME_LINKS);
+  requireSameLinks(source, updated.source);
+  return { text: text2, parsed, id: id2 };
+}
+function activeMilestones(backlog) {
+  return backlog.milestones.filter(({ milestone: milestone2 }) => milestone2.phase !== "done");
+}
+function findMilestone(backlog, id2) {
+  const matches = backlog.milestones.filter(({ milestone: milestone2 }) => milestone2.id === id2);
+  const active = matches.filter(({ milestone: milestone2 }) => milestone2.phase !== "done");
+  if (active.length > 1) refuse(`Two active milestones use ${id2}. Fix the file before editing them.`);
+  return active[0] ?? refuse(matches.length ? READ_ONLY : `${id2} is not in this backlog.`);
+}
+function findTask(backlog, id2) {
+  for (const owner of backlog.milestones) {
+    const entry = owner.tasks.find(({ task: task2 }) => task2.id === id2);
+    if (!entry) continue;
+    if (owner.milestone.phase === "done") refuse(READ_ONLY);
+    return { owner, entry };
+  }
+  return refuse(`${id2} is not in this backlog.`);
+}
+function allTasks(backlog) {
+  return backlog.milestones.flatMap(({ milestone: milestone2 }) => milestone2.tasks);
+}
+function milestoneIndex(milestones, offset) {
+  return milestones.filter(({ source }) => source.title.start < offset).length;
+}
+function looseMilestones(text2, active) {
+  const [first, second] = active;
+  return !second || blankLineAt(text2, blockOf(first).end) > 0;
+}
+function placeBlock(text2, place, block, loose) {
+  const offset = requireLineStart(text2, place.offset);
+  const eol = lineEnding(text2, offset);
+  if (place.side === "after") return { start: offset, end: offset, value: loose ? eol + block : block };
+  if (place.side === "before") return { start: offset, end: offset, value: loose ? block + eol : block };
+  const before = offset && !blankLineBefore(text2, offset) ? eol : "";
+  return { start: offset, end: offset, value: before + block + eol };
+}
+function addPlace(backlog, active, phase2) {
+  const rank = PHASES.indexOf(phase2);
+  const anchor = active.findLast(({ milestone: milestone2 }) => PHASES.indexOf(milestone2.phase) <= rank);
+  if (anchor) return { offset: blockOf(anchor).end, side: "after", neighbor: anchor };
+  if (active[0]) return { offset: blockOf(active[0]).start, side: "before", neighbor: active[0] };
+  return { offset: backlog.archive?.start ?? refuse(CHANGED_STRUCTURE), side: "archive" };
+}
+function phasePlace(active, target, phase2) {
+  const rank = PHASES.indexOf(phase2);
+  const index2 = active.indexOf(target);
+  const blocker = active.slice(0, index2).find(({ milestone: milestone2 }) => PHASES.indexOf(milestone2.phase) > rank);
+  if (blocker) return { offset: blockOf(blocker).start, side: "before" };
+  const last = active.slice(index2 + 1).findLast(({ milestone: milestone2 }) => PHASES.indexOf(milestone2.phase) < rank);
+  return last ? { offset: blockOf(last).end, side: "after" } : null;
+}
+function addMilestone(backlog, { phase: phase2, title }) {
+  checkLine(title, "title");
+  const { text: text2 } = backlog;
+  const id2 = `M${Math.max(0, ...backlog.milestones.map(({ milestone: milestone2 }) => Number(milestone2.id.slice(1)))) + 1}`;
+  const active = activeMilestones(backlog);
+  const place = addPlace(backlog, active, phase2);
+  const bullet = place.neighbor ? text2[blockOf(place.neighbor).start] : "*";
+  const line = `${bullet} (${phase2}) [ ] **${id2}:** ${title}${lineEnding(text2, place.offset)}`;
+  const updated = applySplices(text2, [placeBlock(text2, place, line, looseMilestones(text2, active))]);
+  const expected = shapes(backlog);
+  const added = { id: id2, title, checkbox: " ", phase: phase2, canMoveTasks: true, tasks: [] };
+  expected.splice(milestoneIndex(backlog.milestones, place.offset), 0, added);
+  return { text: updated, parsed: reparse(backlog, updated, expected), id: id2 };
+}
+function rewriteMilestone(text2, target, changes) {
+  const block = blockOf(target);
+  const phaseStart = text2.indexOf("(", block.start) + 1;
+  const splices = [relativeTo(block, { start: phaseStart, end: phaseStart + target.milestone.phase.length }, changes.phase)];
+  const { checkbox, title } = target.source;
+  if (changes.checkbox) splices.push(relativeTo(block, { start: checkbox, end: checkbox + 1 }, changes.checkbox));
+  if (changes.title !== void 0) splices.push(relativeTo(block, title, changes.title));
+  return applySplices(text2.slice(block.start, block.end), splices);
+}
+function updateMilestone(backlog, edit) {
+  if (edit.title === void 0 && edit.phase === void 0) refuse("Specify a title or a phase.");
+  const target = findMilestone(backlog, edit.id);
+  const { milestone: milestone2 } = target;
+  const title = edit.title === void 0 || edit.title === milestone2.title ? void 0 : checkLine(edit.title, "title");
+  if (edit.phase === void 0 || edit.phase === milestone2.phase) {
+    if (title === void 0) return unchanged(backlog, edit.id);
+    return rename(backlog, target.source, title, edit.id, (parsed) => {
+      const found = findMilestone(parsed, edit.id);
+      return { title: found.milestone.title, source: found.source };
+    });
+  }
+  return changePhase(backlog, target, edit.phase, title);
+}
+function moveMilestone(backlog, target, insertion, changed) {
+  const { text: text2 } = backlog;
+  const block = blockOf(target);
+  if (!/[\r\n]/.test(text2[block.end - 1])) refuse(FINAL_NEWLINE);
+  const others = backlog.milestones.filter((entry) => entry !== target);
+  const expected = others.map(({ milestone: milestone2 }) => milestone2);
+  expected.splice(milestoneIndex(others, insertion.start), 0, changed);
+  const updated = applySplices(text2, [removeBlock(backlog, target), insertion]);
+  return { text: updated, parsed: reparse(backlog, updated, expected), id: target.milestone.id };
+}
+function changePhase(backlog, target, phase2, title) {
+  const { text: text2 } = backlog;
+  const rewritten = rewriteMilestone(text2, target, { phase: phase2, title });
+  const active = activeMilestones(backlog);
+  const place = phasePlace(active, target, phase2);
+  const changed = { ...target.milestone, phase: phase2, title: title ?? target.milestone.title };
+  let result;
+  if (place) {
+    result = moveMilestone(backlog, target, placeBlock(text2, place, rewritten, looseMilestones(text2, active)), changed);
+  } else {
+    const expected = shapes(backlog).map((milestone2) => milestone2 === target.milestone ? changed : milestone2);
+    const updated = applySplices(text2, [{ ...blockOf(target), value: rewritten }]);
+    result = { text: updated, parsed: reparse(backlog, updated, expected), id: target.milestone.id };
+  }
+  if (title !== void 0) requireSameLinks(target.source, findMilestone(result.parsed, result.id).source);
+  return result;
+}
+function archivePlace(backlog, eol) {
+  const { text: text2, archive } = backlog;
+  if (archive) {
+    const offset2 = requireLineStart(text2, afterLine(text2, archive.end, true) ?? refuse(FINAL_NEWLINE));
+    const archived = backlog.milestones.filter(({ milestone: milestone2 }) => milestone2.phase === "done");
+    return { start: offset2, end: offset2, value: looseMilestones(text2, archived) ? eol : "" };
+  }
+  const offset = requireLineStart(text2, text2.length);
+  const before = blankLineBefore(text2, offset) ? "" : eol;
+  return { start: offset, end: offset, value: `${before}---${eol}${eol}## Archive${eol}${eol}` };
+}
+function finishMilestone(backlog, id2) {
+  const target = findMilestone(backlog, id2);
+  const open = target.milestone.tasks.filter((task2) => task2.checkbox === " ").map((task2) => task2.id);
+  if (open.length) refuse(`Finish or skip ${open.join(", ")} before marking ${id2} done.`);
+  const { text: text2 } = backlog;
+  const block = blockOf(target);
+  const missed = backlog.missed.filter((line) => line.open && line.offset >= block.start && line.offset < block.end);
+  if (missed.length) {
+    refuse(`${id2} still has an open checkbox on these lines: ${listLines(missed.map(({ line }) => line))}. Close them in the file first.`);
+  }
+  const insertion = archivePlace(backlog, lineEnding(text2, block.end));
+  insertion.value += rewriteMilestone(text2, target, { phase: "done", checkbox: "x" });
+  return moveMilestone(backlog, target, insertion, { ...target.milestone, phase: "done", checkbox: "x", canMoveTasks: false });
+}
+function deleteMilestone(backlog, id2) {
+  const target = findMilestone(backlog, id2);
+  const block = blockOf(target);
+  if (block.end !== afterLine(backlog.text, target.source.title.end, true)) {
+    refuse("Only an empty milestone can be deleted. Move or delete its tasks first.");
+  }
+  const updated = applySplices(backlog.text, [removeBlock(backlog, target)]);
+  const expected = shapes(backlog).filter((milestone2) => milestone2 !== target.milestone);
+  return { text: updated, parsed: reparse(backlog, updated, expected), id: id2 };
+}
+function checkDependencies(backlog, ids, self) {
+  if (new Set(ids).size !== ids.length) refuse("List each dependency once.");
+  const known = new Set(allTasks(backlog).map((task2) => task2.id));
+  for (const id2 of ids) {
+    if (id2 === self) refuse("A task can't depend on itself.");
+    if (!known.has(id2)) refuse(`${id2} is not in this backlog.`);
+  }
+  return ids;
+}
+function nextTaskId(backlog, area) {
+  let highest = 0;
+  for (const { id: id2 } of allTasks(backlog)) {
+    if (id2.slice(0, -3) === area) highest = Math.max(highest, Number(id2.slice(-3)));
+  }
+  if (highest >= 999) refuse(`${area} has no task numbers left.`);
+  return area + String(highest + 1).padStart(3, "0");
+}
+function areaRow(backlog, area, covers) {
+  const table = backlog.areas;
+  if (table?.rows.some((row) => row.code === area) || allTasks(backlog).some(({ id: id2 }) => id2.slice(0, -3) === area)) {
+    if (covers !== void 0) refuse(`${area} is already in use. Leave out covers.`);
+    return null;
+  }
+  if (covers === void 0) refuse(`${area} is a new area. Describe what it covers in covers.`);
+  checkLine(covers, "area description");
+  if (covers.includes("|")) refuse("An area description can't contain |.");
+  if (!table) refuse(`This backlog has no Task areas table for the new area ${area}. Add the table to the file first.`);
+  const offset = requireLineStart(backlog.text, table.end);
+  const code = table.backticks ? `\`${area}\`` : area;
+  return {
+    splice: { start: offset, end: offset, value: `| ${code} | ${covers} |${lineEnding(backlog.text, offset)}` },
+    row: { code: area, covers }
+  };
+}
+function fieldLine(bullet, name, value, eol) {
+  return `${FIELD_INDENT}${bullet} ${name}: ${value}${eol}`;
+}
+function dependencyList(ids) {
+  return ids.map((id2) => `\`${id2}\``).join(", ");
+}
+function checkTaskBlock(parsed, id2, block) {
+  const range = findTask(parsed, id2).entry.source.block;
+  if (!range || parsed.text.slice(range.start, range.end) !== block) refuse(CHANGED_STRUCTURE);
+  return parsed;
+}
+function addTask(backlog, edit) {
+  const owner = findMilestone(backlog, edit.milestone);
+  if (owner.tasksStart === null) refuse(PLAIN_LIST);
+  const title = checkLine(edit.title, "title");
+  const note = edit.note === void 0 ? void 0 : checkLine(edit.note, "note");
+  const dependsOn2 = checkDependencies(backlog, edit.dependsOn ?? []);
+  const area = areaRow(backlog, edit.area, edit.covers);
+  const id2 = nextTaskId(backlog, edit.area);
+  const { text: text2 } = backlog;
+  const offset = requireLineStart(text2, owner.tasks.length ? blockOf(owner.tasks.at(-1)).end : owner.tasksStart);
+  const eol = lineEnding(text2, offset);
+  const bullet = text2[owner.tasks.length ? blockOf(owner.tasks[0]).start + TASK_INDENT.length : blockOf(owner).start];
+  const block = `${TASK_INDENT}${bullet} [ ] **${id2}:** ${title}${eol}` + (note ? fieldLine(bullet, "Note", note, eol) : "") + (dependsOn2.length ? fieldLine(bullet, "Depends on", dependencyList(dependsOn2), eol) : "");
+  const task2 = { id: id2, title, checkbox: " ", fields: { notes: note ? [note] : [], dependsOn: dependsOn2, adrs: [] } };
+  const expected = shapes(backlog).map((m) => m === owner.milestone ? { ...m, tasks: [...m.tasks, task2] } : m);
+  const areas = [...backlog.areas?.rows ?? [], ...area ? [area.row] : []];
+  const updated = applySplices(text2, [{ start: offset, end: offset, value: block }, ...area ? [area.splice] : []]);
+  return { text: updated, parsed: checkTaskBlock(reparse(backlog, updated, expected, areas), id2, block), id: id2 };
+}
+function fieldLineRange(text2, field) {
+  return { start: lineStart(text2, field.value.start), end: afterLine(text2, field.value.end, true) ?? refuse(CHANGED_STRUCTURE) };
+}
+function fieldSplices(backlog, entry, edit) {
+  const { text: text2 } = backlog;
+  const id2 = entry.task.id;
+  const notes = entry.fieldValues.filter((field) => field.name === "Note");
+  const dependencies = entry.fieldValues.filter((field) => field.name === "Depends on");
+  const taskEnd = afterLine(text2, entry.source.title.end, true) ?? refuse(CHANGED_STRUCTURE);
+  const eol = lineEnding(text2, taskEnd);
+  const insert = (offset, value) => ({ start: requireLineStart(text2, offset), end: offset, value });
+  const [firstField] = entry.fieldValues;
+  const bullet = text2[firstField ? lineStart(text2, firstField.value.start) + FIELD_INDENT.length : blockOf(entry).start + TASK_INDENT.length];
+  const splices = [];
+  if (edit.note !== void 0) {
+    if (notes.length > 1) refuse(`${id2} has more than one note. Keep one in the file, then edit it.`);
+    if (edit.note === null) splices.push(...notes.map((note) => ({ ...fieldLineRange(text2, note), value: "" })));
+    else if (notes[0]) splices.push({ ...notes[0].value, value: checkLine(edit.note, "note") });
+    else splices.push(insert(taskEnd, fieldLine(bullet, "Note", checkLine(edit.note, "note"), eol)));
+  }
+  if (edit.dependsOn !== void 0) {
+    const list2 = dependencyList(checkDependencies(backlog, edit.dependsOn, id2));
+    const [first, ...rest] = dependencies;
+    splices.push(...rest.map((line) => ({ ...fieldLineRange(text2, line), value: "" })));
+    if (!edit.dependsOn.length) splices.push(...first ? [{ ...fieldLineRange(text2, first), value: "" }] : []);
+    else if (first) splices.push({ ...first.value, value: list2 });
+    else {
+      const after = notes.length ? fieldLineRange(text2, notes.at(-1)).end : taskEnd;
+      splices.push(insert(after, fieldLine(bullet, "Depends on", list2, eol)));
+    }
+  }
+  return splices;
+}
+function taskDestination(target, entry, after) {
+  if (after === void 0 && target.tasks.includes(entry)) return null;
+  const anchor = after === void 0 ? target.tasks.at(-1) : after === null ? void 0 : target.tasks.find(({ task: task2 }) => task2.id === after) ?? refuse(`${after} is not in ${target.milestone.id}.`);
+  const destination = anchor ? blockOf(anchor).end : target.tasksStart;
+  const { start, end } = blockOf(entry);
+  return destination === start || destination === end ? null : destination;
+}
+function updatedTask(task2, edit) {
+  const notes = edit.note === void 0 ? task2.fields?.notes ?? [] : edit.note === null ? [] : [edit.note];
+  const dependsOn2 = edit.dependsOn ?? task2.fields?.dependsOn ?? [];
+  return { ...task2, title: edit.title ?? task2.title, fields: { notes, dependsOn: dependsOn2, adrs: task2.fields?.adrs ?? [] } };
+}
+function changesOnlyTitle({ note, dependsOn: dependsOn2, milestone: milestone2, after }) {
+  return [note, dependsOn2, milestone2, after].every((value) => value === void 0);
+}
+function updateTask(backlog, edit) {
+  if (edit.title === void 0 && changesOnlyTitle(edit)) {
+    refuse("Specify a change: title, note, dependsOn, milestone, or after.");
+  }
+  const { owner, entry } = findTask(backlog, edit.id);
+  const title = edit.title === void 0 || edit.title === entry.task.title ? void 0 : checkLine(edit.title, "title");
+  if (changesOnlyTitle(edit)) {
+    if (title === void 0) return unchanged(backlog, edit.id);
+    return rename(backlog, entry.source, title, edit.id, (parsed) => {
+      const found = findTask(parsed, edit.id).entry;
+      return { title: found.task.title, source: found.source };
+    });
+  }
+  return rewriteTask(backlog, owner, entry, { ...edit, title });
+}
+function taskShapes(backlog, owner, entry, task2, target, destination) {
+  const expected = shapes(backlog).map((m) => m !== owner.milestone ? m : {
+    ...m,
+    tasks: m.tasks.flatMap((item) => item !== entry.task ? [item] : destination === null ? [task2] : [])
+  });
+  if (destination === null) return expected;
+  const index2 = target.tasks.filter((item) => item !== entry && item.source.title.start < destination).length;
+  const position2 = backlog.milestones.indexOf(target);
+  expected[position2] = { ...expected[position2], tasks: expected[position2].tasks.toSpliced(index2, 0, task2) };
+  return expected;
+}
+function rewriteTask(backlog, owner, entry, edit) {
+  const { text: text2 } = backlog;
+  const { id: id2 } = entry.task;
+  const target = edit.milestone === void 0 ? owner : findMilestone(backlog, edit.milestone);
+  const moving = edit.milestone !== void 0 || edit.after !== void 0;
+  if (moving && (owner.tasksStart === null || target.tasksStart === null)) refuse(PLAIN_LIST);
+  const block = entry.source.block ?? refuse(`${id2} has fields Polr can't edit, so only its title and checkbox can change.`);
+  const splices = fieldSplices(backlog, entry, edit);
+  if (edit.title !== void 0) splices.push({ ...entry.source.title, value: edit.title });
+  const rewritten = applySplices(text2.slice(block.start, block.end), splices.map((splice2) => relativeTo(block, splice2, splice2.value)));
+  const destination = moving ? taskDestination(target, entry, edit.after) : null;
+  if (destination !== null && !/[\r\n]/.test(text2[block.end - 1])) refuse(FINAL_NEWLINE);
+  const expected = taskShapes(backlog, owner, entry, updatedTask(entry.task, edit), target, destination);
+  const updated = applySplices(text2, destination === null ? [{ ...block, value: rewritten }] : [{ ...block, value: "" }, { start: requireLineStart(text2, destination), end: destination, value: rewritten }]);
+  const parsed = checkTaskBlock(reparse(backlog, updated, expected), id2, rewritten);
+  if (edit.title !== void 0) requireSameLinks(entry.source, findTask(parsed, id2).entry.source);
+  return { text: updated, parsed, id: id2 };
+}
+function setCheckbox(backlog, id2, checkbox) {
+  const { owner, entry } = findTask(backlog, id2);
+  if (owner.milestone.checkbox !== " ") refuse("Tasks can only be completed, reopened, or skipped in open milestones.");
+  if (entry.task.checkbox === checkbox) return unchanged(backlog, id2);
+  const offset = entry.source.checkbox;
+  return { text: applySplices(backlog.text, [{ start: offset, end: offset + 1, value: checkbox }]), id: id2 };
+}
+function deleteTask(backlog, id2) {
+  const { owner, entry } = findTask(backlog, id2);
+  const dependents = allTasks(backlog).filter((task2) => task2.fields?.dependsOn.includes(id2)).map((task2) => task2.id);
+  if (dependents.length) refuse(`${id2} is required by ${dependents.join(", ")}. Remove that dependency first.`);
+  if (owner.tasksStart === null) refuse(PLAIN_LIST);
+  const updated = applySplices(backlog.text, [{ ...blockOf(entry), value: "" }]);
+  const expected = shapes(backlog).map((m) => m !== owner.milestone ? m : {
+    ...m,
+    tasks: m.tasks.filter((task2) => task2 !== entry.task)
+  });
+  return { text: updated, parsed: reparse(backlog, updated, expected), id: id2 };
+}
+function editMilestone(backlog, edit) {
+  switch (edit.op) {
+    case "add":
+      return addMilestone(backlog, edit);
+    case "update":
+      return updateMilestone(backlog, edit);
+    case "done":
+      return finishMilestone(backlog, edit.id);
+    case "delete":
+      return deleteMilestone(backlog, edit.id);
+  }
+}
+function editTask(backlog, edit) {
+  switch (edit.op) {
+    case "add":
+      return addTask(backlog, edit);
+    case "update":
+      return updateTask(backlog, edit);
+    case "done":
+      return setCheckbox(backlog, edit.id, "x");
+    case "reopen":
+      return setCheckbox(backlog, edit.id, " ");
+    case "skip":
+      return setCheckbox(backlog, edit.id, "-");
+    case "delete":
+      return deleteTask(backlog, edit.id);
+  }
+}
+function changesOnlyCheckboxOrTitle(edit) {
+  if (edit.kind === "milestone" || edit.op === "add" || edit.op === "delete") return false;
+  return edit.op !== "update" || changesOnlyTitle(edit);
+}
 function editBacklogSource(backlog, edit) {
-  if (edit.kind === "update") return updateItem(backlog, edit);
-  const parsed = moveTask(backlog, edit);
-  return { text: parsed.text, parsed };
+  if (backlog.hasLegend && !changesOnlyCheckboxOrTitle(edit)) refuse(LEGEND_LIMIT);
+  return edit.kind === "milestone" ? editMilestone(backlog, edit) : editTask(backlog, edit);
 }
 const MARKDOWN_ENDPOINT = "/__polr/markdown";
 const MARKDOWN_ADR_ENDPOINT = `${MARKDOWN_ENDPOINT}/adr`;
 const MARKDOWN_REQUEST_HEADER = "x-polr-markdown";
-const MAX_FILE_BYTES = 1024 * 1024;
+const MAX_FILE_BYTES = 4 * 1024 * 1024;
 const MAX_REQUEST_BYTES = 16 * 1024;
 const revisionPattern = /^[0-9a-f]{64}$/;
 const id = stringType().min(1).max(200);
-const editSchema = discriminatedUnionType("kind", [
-  objectType({ kind: literalType("update"), id, title: stringType().max(8e3).optional(), completed: booleanType().optional() }).strict(),
-  objectType({ kind: literalType("move-task"), id, milestoneId: id, afterId: id.nullable() }).strict()
+const text = stringType().max(8e3);
+const phase = enumType(["current", "next", "future"]);
+const dependsOn = arrayType(stringType().regex(new RegExp(`^${TASK_ID}$`))).max(100);
+const milestone = (op) => ({ kind: literalType("milestone"), op: literalType(op) });
+const task = (op) => ({ kind: literalType("task"), op: literalType(op) });
+const editSchemas = new Map([
+  ["milestone:add", objectType({ ...milestone("add"), phase, title: text }).strict()],
+  ["milestone:update", objectType({ ...milestone("update"), id, title: text.optional(), phase: phase.optional() }).strict()],
+  ["milestone:done", objectType({ ...milestone("done"), id }).strict()],
+  ["milestone:delete", objectType({ ...milestone("delete"), id }).strict()],
+  ["task:add", objectType({
+    ...task("add"),
+    milestone: id,
+    area: stringType().regex(new RegExp(`^${AREA}$`)).max(100),
+    title: text,
+    note: text.optional(),
+    dependsOn: dependsOn.optional(),
+    covers: text.optional()
+  }).strict()],
+  ["task:update", objectType({
+    ...task("update"),
+    id,
+    title: text.optional(),
+    note: text.nullable().optional(),
+    dependsOn: dependsOn.optional(),
+    milestone: id.optional(),
+    after: id.nullable().optional()
+  }).strict()],
+  ...["done", "reopen", "skip", "delete"].map((op) => [`task:${op}`, objectType({ ...task(op), id }).strict()])
 ]);
-const requestSchema = objectType({ revision: stringType().regex(revisionPattern), edit: editSchema }).strict();
+const requestSchema = objectType({ revision: stringType(), edit: unknownType() }).strict();
 const decoder = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
+function parseEdit(revision, intent) {
+  if (typeof revision !== "string" || !revisionPattern.test(revision)) {
+    throw new MarkdownBacklogError(422, "Invalid Markdown edit: send the revision from the last read or edit.");
+  }
+  const { kind, op } = intent !== null && typeof intent === "object" ? intent : {};
+  const schema = editSchemas.get(`${String(kind)}:${String(op)}`);
+  if (!schema) throw new MarkdownBacklogError(422, "Invalid Markdown edit: use a milestone or task operation.");
+  const result = schema.safeParse(intent);
+  if (result.success) return result.data;
+  const [issue] = result.error.issues;
+  const field = issue.path.length ? `${issue.path.join(".")}: ` : "";
+  throw new MarkdownBacklogError(422, `Invalid Markdown edit: ${field}${issue.message}`);
+}
 function staleFile() {
   return new MarkdownBacklogError(409, "The backlog changed on disk. Reload the file before editing.");
 }
@@ -10800,7 +11408,7 @@ function readFile(path, subject = "backlog", expected) {
     const stat = fstatSync(fd, { bigint: true });
     if (!stat.isFile() || stat.nlink !== 1n) throw new MarkdownBacklogError(422, "Select a regular Markdown file, not a link.");
     if (expected && !sameFile(expected, stat)) throw new MarkdownBacklogError(409, "The linked file changed while opening.");
-    if (stat.size > MAX_FILE_BYTES) throw new MarkdownBacklogError(413, `The ${subject} must be no larger than 1 MiB.`);
+    if (stat.size > MAX_FILE_BYTES) throw new MarkdownBacklogError(413, `The ${subject} must be no larger than 4 MiB.`);
     const bytes = readBytes(fd, Number(stat.size));
     const after = fstatSync(fd, { bigint: true });
     if (bytes.length !== Number(stat.size) || after.size !== stat.size || after.mtimeNs !== stat.mtimeNs || after.ctimeNs !== stat.ctimeNs) {
@@ -10923,16 +11531,19 @@ function createMarkdownBacklog(absoluteFilePath, { root = dirname(absoluteFilePa
       revision: file.revision,
       modifiedAt: Number(file.stat.mtimeMs),
       intro: backlog.intro,
-      source: backlog.bom + backlog.text,
+      source: backlog.head + backlog.text,
+      hasLegend: backlog.hasLegend,
+      warnings: [...backlog.warnings],
       // Callers may mutate a snapshot; never expose references to the kept parse.
-      milestones: structuredClone(backlog.milestones.map(({ milestone }) => milestone))
+      areas: structuredClone(backlog.areas?.rows ?? []),
+      milestones: structuredClone(backlog.milestones.map(({ milestone: milestone2 }) => milestone2))
     };
   }
   function read() {
     return fileCall(() => snapshot(readSelected()));
   }
   function readAdr(destination) {
-    const link = read().milestones.flatMap((milestone) => milestone.tasks).flatMap((task) => task.fields?.adrs ?? []).find((adr) => adr.destination === destination);
+    const link = read().milestones.flatMap((milestone2) => milestone2.tasks).flatMap((task2) => task2.fields?.adrs ?? []).find((adr) => adr.destination === destination);
     if (!link) throw new MarkdownBacklogError(404, "This decision record is not linked from the current backlog.");
     return fileCall(() => {
       if (!selectedDirectory(authorizedRoot, selectedRoot)) {
@@ -10942,26 +11553,21 @@ function createMarkdownBacklog(absoluteFilePath, { root = dirname(absoluteFilePa
     }, "linked Markdown file");
   }
   function edit(revision, intent) {
-    const validated = requestSchema.safeParse({ revision, edit: intent });
-    if (!validated.success) throw new MarkdownBacklogError(422, "Invalid Markdown edit.");
-    const command = validated.data.edit;
-    if (command.kind === "update" && command.title === void 0 && command.completed === void 0) {
-      throw new MarkdownBacklogError(422, "Specify a title or a completion state.");
-    }
+    const command = parseEdit(revision, intent);
     const file = readSelected();
     if (file.revision !== revision) throw staleFile();
     const backlog = parseSelected(file);
-    const { text: text2, parsed } = editBacklogSource(backlog, command);
-    if (text2 === backlog.text) return snapshot(file, backlog);
-    const updated = backlog.bom + text2;
+    const { text: text2, parsed, id: id2 } = editBacklogSource(backlog, command);
+    if (text2 === backlog.text) return { ...snapshot(file, backlog), id: id2 };
+    const updated = backlog.head + text2;
     const bytes = Buffer.from(updated, "utf8");
-    if (bytes.length > MAX_FILE_BYTES) throw new MarkdownBacklogError(413, "This edit exceeds the 1 MiB file limit.");
+    if (bytes.length > MAX_FILE_BYTES) throw new MarkdownBacklogError(413, "This edit exceeds the 4 MiB file limit.");
     const updatedBacklog = parsed ?? parseBacklog(updated);
     replaceFile(path, bytes, file);
     const saved = readSelected();
     if (!saved.bytes.equals(bytes)) throw staleFile();
     lastParse = { revision: saved.revision, backlog: updatedBacklog };
-    return snapshot(saved, updatedBacklog);
+    return { ...snapshot(saved, updatedBacklog), id: id2 };
   }
   return {
     read,
@@ -10992,14 +11598,16 @@ async function readJson(request) {
     throw new MarkdownBacklogError(400, "Invalid JSON edit.");
   }
 }
-function sendJson(response, status, body) {
-  response.writeHead(status, {
-    "Content-Type": "application/json; charset=utf-8",
-    "Cache-Control": "no-store",
-    "Cross-Origin-Resource-Policy": "same-origin",
-    "X-Content-Type-Options": "nosniff"
-  });
+const noStore = { "Cache-Control": "no-store", "Cross-Origin-Resource-Policy": "same-origin", "X-Content-Type-Options": "nosniff" };
+function sendJson(response, status, body, headers = {}) {
+  response.writeHead(status, { "Content-Type": "application/json; charset=utf-8", ...noStore, ...headers });
   response.end(JSON.stringify(body));
+}
+function sendSnapshot(request, response, snapshot) {
+  const etag = `"${snapshot.revision}"`;
+  if (request.headers["if-none-match"] !== etag) return sendJson(response, 200, snapshot, { ETag: etag });
+  response.writeHead(304, { ...noStore, ETag: etag });
+  response.end();
 }
 function createMarkdownHandler(backlog, { basePath = "" } = {}) {
   const prefix = basePath.replace(/\/$/, "");
@@ -11014,7 +11622,7 @@ function createMarkdownHandler(backlog, { basePath = "" } = {}) {
       if (params.size !== 1 || !destination) return sendJson(response, 422, { error: "Specify one ADR destination." });
       return sendJson(response, 200, backlog.readAdr(destination));
     }
-    if (request.method === "GET") return sendJson(response, 200, backlog.read());
+    if (request.method === "GET") return sendSnapshot(request, response, backlog.read());
     if (request.method !== "PATCH") return sendJson(response, 405, { error: "Method not allowed." });
     const body = requestSchema.safeParse(await readJson(request));
     if (!body.success) throw new MarkdownBacklogError(422, "Invalid Markdown edit.");

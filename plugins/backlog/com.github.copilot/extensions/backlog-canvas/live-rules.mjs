@@ -75,7 +75,8 @@ export function liveRules(sections) {
     for (const { title, body } of sections) {
         const group = ruleSections.get(title.trim().toLowerCase());
         if (!group) continue;
-        relevant.push([group, body]);
+        // Finishing the last active milestone leaves an extra blank line here, which doesn't change a rule.
+        relevant.push([group, body.filter((line) => line.trim())]);
         for (const prompt of requirementTexts(markdownBlocks(body, group), group)) {
             const number = (counts.get(group) ?? 0) + 1;
             counts.set(group, number);
@@ -89,14 +90,14 @@ export function liveRules(sections) {
     return { revision: liveKey(relevant, items), items };
 }
 
-export function liveBacklog(source) {
-    const doc = parseBacklog(source);
+export function liveBacklog(source, legendMilestones) {
+    const doc = { ...parseBacklog(source), ...(legendMilestones && { active: legendMilestones, archive: [] }) };
     const tasks = new Map();
     for (const [milestones, active] of [[doc.active, true], [doc.archive, false]]) {
         for (const milestone of milestones) {
             for (const task of milestone.tasks) {
                 tasks.set(task.id, tasks.has(task.id) ? null : {
-                    title: `${milestone.id} ${milestone.title} / ${task.title}`,
+                    title: `${milestone.id} ${milestone.title} / ${task.title}`.trimStart(),
                     open: active && milestone.phase !== "done" && milestone.status === "planned" && task.status === "planned",
                     skipped: task.status === "skipped",
                 });

@@ -76,6 +76,10 @@ Look for an existing backlog before creating one:
 
 If none exists, create one from `assets/templates/backlog.md`.
 
+If the file has its own format, keep it: see [Backlogs in another format](#backlogs-in-another-format). The rest of this workflow is for files in this skill's format.
+
+When the `backlog_read`, `backlog_milestone`, and `backlog_task` tools are available, use them for changes. They number tasks, add new areas to Task areas, and move finished milestones to the Archive. Skip work that isn't happening, and delete only a task added by mistake, because its number can be used again. Edit the Markdown directly for everything else, such as the instructions and the quality gate.
+
 When updating an existing backlog, add `## Mandatory instructions`, `## Task areas`, and `## Quality gate` before the active milestones if any is missing. Preserve explicitly named requirements and replacement gates; otherwise use BRCGBC.
 
 If the backlog still uses `M{n}T{n}` task IDs, migrate it once: map each task to an area ID, add the `## Task areas` table, and update references to the old IDs in notes and other docs. Record the ID rule in its Mandatory instructions, using one of the backlog's own IDs as the example:
@@ -146,6 +150,32 @@ Before finalizing:
 - Informal task lists are converted into useful tasks, not copied.
 - Design rationale and implementation walkthroughs are absent.
 - Finished milestones are appended under the bottom `---` / `## Archive` section only when every task in the milestone is `[x]` or `[-]` and every completed task satisfies the persisted quality gate.
+
+## Backlogs in another format
+
+An established backlog may have its own IDs, headings, and rules, and its IDs may appear in code and commits. Don't convert it to this skill's format, or add this skill's sections to it, unless the user asks for that. Follow the conventions and instructions in the file.
+
+The Backlog canvas, its tools, and Live can use such a backlog once a `legend` describes its lines. Without one, edit the file directly. The legend goes in the front matter, the text between two `---` lines at the very top of the file:
+
+```yaml
+---
+legend:
+  milestone: "## {id} - {title}"
+  task: "- [ ] **{id}** {title} {details}"
+  needs-person: 🧑
+  current: Milestone 3
+  next: Milestone 4
+---
+```
+
+- `milestone` is a heading that ends with `{title}`. `{id}` is optional.
+- `task` starts with `- [ ] ` and has `{id}`, then `{title}`. Add `{details}` when a long explanation follows the title on the same line.
+- `needs-person`, `current`, and `next` are optional. `current` and `next` name one milestone each, by its ID, or by its heading when it has no ID.
+- Put a value in quotes when it starts with `#` or `-` or contains `: `.
+
+After adding a legend, call `backlog_read` and check that the counts match the file and `warnings` is empty. When the work moves on to another milestone, update `current` and `next`.
+
+With a legend, the tools change only a task's checkbox and title. Edit the file for anything else.
 
 ## Resources
 

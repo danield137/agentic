@@ -3,14 +3,14 @@ import { open, realpath } from "node:fs/promises";
 import { dirname, isAbsolute, relative, resolve, sep } from "node:path";
 
 const filenames = ["Backlog.md", "BACKLOG.md", "backlog.md", "docs/backlog.md", "docs/Backlog.md"];
-const maxBytes = 1024 * 1024;
+const maxBytes = 4 * 1024 * 1024;
 
 async function readSource(path, name) {
     const file = await open(path, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
     try {
         const info = await file.stat();
         if (!info.isFile()) throw new Error(`${name} is not a regular file.`);
-        if (info.size > maxBytes) throw new Error(`${name} exceeds the 1 MiB read limit.`);
+        if (info.size > maxBytes) throw new Error(`${name} exceeds the 4 MiB read limit.`);
 
         const buffer = Buffer.alloc(info.size + 1);
         let length = 0;
@@ -96,7 +96,7 @@ const taskRef = new RegExp("^`(" + taskId + ")`$");
 const taskField = /^ {4}[-*+] +(Note|Depends on|ADR): +(.+)$/;
 const adrLink = /^\[([^\]]+)\]\(([^)]+)\)$/;
 
-function status(check) {
+export function status(check) {
     if (check === "-") return "skipped";
     return check.toLowerCase() === "x" ? "done" : "planned";
 }
@@ -151,7 +151,8 @@ export function parseBacklog(source) {
             body?.push(line);
             continue;
         }
-        const heading = line.startsWith("## ") && /^## +(.+)$/.exec(line.trimEnd());
+        // A legend's milestones can be # headings, which end a section too.
+        const heading = /^##? /.test(line) && /^##? +(.+)$/.exec(line.trimEnd());
         if (heading) {
             milestone = undefined;
             task = undefined;

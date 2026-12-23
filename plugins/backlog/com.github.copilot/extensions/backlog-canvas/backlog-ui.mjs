@@ -2,7 +2,7 @@ import { realpathSync } from "node:fs";
 import { readFile, readdir } from "node:fs/promises";
 import { extname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { portableFileName } from "./backlog.mjs";
+import { portableFileName, status } from "./backlog.mjs";
 
 const mediaTypes = new Map([
     [".html", "text/html"],
@@ -86,40 +86,18 @@ export function mountBacklogUi(ui, basePath, file, isCurrent) {
     });
 }
 
-const id = { type: "string", minLength: 1, maxLength: 200 };
+// Front matter is the text between a first line of --- and the next one.
+const legendInFrontMatter = /^\uFEFF?---[ \t]*[\r\n](?:(?!---).*[\r\n])*?legend:/;
 
-export const editInput = {
-    type: "object",
-    properties: {
-        file: { type: "string", minLength: 1 },
-        revision: { type: "string", pattern: "^[0-9a-f]{64}$" },
-        edit: {
-            oneOf: [
-                {
-                    type: "object",
-                    properties: {
-                        kind: { type: "string", const: "update" },
-                        id,
-                        title: { type: "string", maxLength: 8000 },
-                        completed: { type: "boolean" },
-                    },
-                    required: ["kind", "id"],
-                    additionalProperties: false,
-                },
-                {
-                    type: "object",
-                    properties: {
-                        kind: { type: "string", const: "move-task" },
-                        id,
-                        milestoneId: id,
-                        afterId: { type: ["string", "null"], minLength: 1, maxLength: 200 },
-                    },
-                    required: ["kind", "id", "milestoneId", "afterId"],
-                    additionalProperties: false,
-                },
-            ],
-        },
-    },
-    required: ["file", "revision", "edit"],
-    additionalProperties: false,
-};
+export function hasLegend(source) {
+    return legendInFrontMatter.test(source);
+}
+
+// Returns milestones in the shape that Live's own parser gives them.
+export function readLegendMilestones(ui, file, mount) {
+    const { milestones } = (mount ?? ui.createMarkdownBacklog(file.path, { root: file.root })).read();
+    return milestones.map((milestone) => ({
+        ...milestone, status: status(milestone.checkbox),
+        tasks: milestone.tasks.map((task) => ({ ...task, status: status(task.checkbox) })),
+    }));
+}
