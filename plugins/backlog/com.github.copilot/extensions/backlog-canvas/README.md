@@ -79,8 +79,8 @@ ID can't contain spaces or `*`. A title that continues on the next line is shown
 on one line. A heading at the milestone's level or above that has tasks under it
 is shown as a milestone even when it doesn't match `milestone`, so no task is
 hidden. The canvas lists lines that have a checkbox but don't match `task`.
-Tasks under a heading named `Archive` are shown in the Archive, where the canvas
-and the tools can't change them.
+Tasks under a heading named `Archive`, at the milestone's level or above, are shown
+in the Archive, where the canvas and the tools can't change them.
 
 In these files, the canvas and the tools change only a task's checkbox and
 title. Add, move, or delete tasks in the file itself.
