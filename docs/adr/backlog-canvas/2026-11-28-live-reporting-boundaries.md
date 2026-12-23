@@ -133,3 +133,8 @@ and progress sections.
 
 The [packaging boundary](2026-11-28-package-polr-markdown-canvas.md) still governs
 what can ship. No private source checkout is required to run Live.
+
+Update, 2026-12-22: for a backlog whose front matter has a legend, Live takes
+its milestones and tasks from the bundled adapter, so only those files need the
+bundle. See
+[Let agents edit backlogs through tools](2026-12-22-edit-backlogs-with-agent-tools.md).
