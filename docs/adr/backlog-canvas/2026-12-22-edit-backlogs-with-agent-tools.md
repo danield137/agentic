@@ -66,10 +66,15 @@ full length, a small model lost some of them while copying, and its edit was
 refused.
 
 `backlog_read` leaves out the file's text, which agents can read themselves.
-Up to about 20,000 characters it returns everything else. A longer answer drops
-the tasks' notes and links, and then the tasks, and `omitted` says so.
+Up to 20,000 bytes it returns everything else, since Copilot moves an answer
+over 20,480 bytes to a file. A longer answer drops the tasks' notes,
+dependencies, and ADR links, and then the tasks, and `omitted` says so.
 `milestone` always lists that milestone's tasks, and `id` always returns that
 task in full. So an agent goes from the overview to a milestone to a task.
+
+Without the file's text, an agent can't notice a line that the adapter doesn't
+read, such as a task without a valid ID. `warnings` lists these lines, and the
+adapter refuses to finish a milestone while one of them is open.
 
 In a backlog with a legend, the adapter allows only a new title and `done`,
 `reopen`, and `skip`. For everything else, the agent edits the file.
@@ -78,7 +83,8 @@ Live keeps its own small parser, which also works without the bundled UI. It
 knows only the backlog skill's format. For a backlog with a legend, Live takes
 the milestones and tasks from the adapter, and its message when the legend has a
 mistake. Other files don't go through the adapter, which is much slower: with
-1,000 tasks, a Live report takes 6 ms without it and 159 ms with it.
+1,000 tasks, a Live report takes 6 ms without it and 159 ms with it. Without the
+bundled UI, Live says that it can't read a backlog with a legend.
 
 ### Before and After
 
@@ -118,6 +124,8 @@ flowchart LR
 * Bad, because `read_backlog` and `edit_backlog` are gone. An agent that was told to use them must switch to the tools.
 * Bad, because the tools need the bundled adapter. Without it they fail, and the agent edits the file directly.
 * Bad, because the tools don't follow a file switch in the canvas. The agent has to pass `file`.
+* Neutral, because the revision of Live's rules no longer counts blank lines. After the update,
+  evidence posted for a task that isn't complete yet has to be posted again, once.
 
 ### Confirmation
 

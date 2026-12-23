@@ -151,7 +151,8 @@ export function parseBacklog(source) {
             body?.push(line);
             continue;
         }
-        const heading = line.startsWith("## ") && /^## +(.+)$/.exec(line.trimEnd());
+        // A legend's milestones can be # headings, which end a section too.
+        const heading = /^##? /.test(line) && /^##? +(.+)$/.exec(line.trimEnd());
         if (heading) {
             milestone = undefined;
             task = undefined;

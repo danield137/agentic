@@ -86,12 +86,16 @@ export function mountBacklogUi(ui, basePath, file, isCurrent) {
     });
 }
 
-// Live's own parser knows only the backlog skill's format, so it takes a backlog with a legend from the adapter.
-// The adapter reads a file more slowly, so files without a legend don't go through it.
+// Front matter is the text between a first line of --- and the next one.
+const legendInFrontMatter = /^\uFEFF?---[ \t]*[\r\n](?:(?!---).*[\r\n])*?legend:/;
+
+export function hasLegend(source) {
+    return legendInFrontMatter.test(source);
+}
+
+// Returns milestones in the shape that Live's own parser gives them.
 export function readLegendMilestones(ui, file, mount) {
-    if (!/^\uFEFF?---\s/.test(file.source) || !/^legend:/m.test(file.source)) return undefined;
-    const { hasLegend, milestones } = (mount ?? ui.createMarkdownBacklog(file.path, { root: file.root })).read();
-    if (!hasLegend) return undefined;
+    const { milestones } = (mount ?? ui.createMarkdownBacklog(file.path, { root: file.root })).read();
     return milestones.map((milestone) => ({
         ...milestone, status: status(milestone.checkbox),
         tasks: milestone.tasks.map((task) => ({ ...task, status: status(task.checkbox) })),

@@ -4,7 +4,7 @@ import { createServer } from "node:http";
 import { isAbsolute } from "node:path";
 import { CanvasError, createCanvas, joinSession } from "@microsoft/copilot-sdk/extension";
 import { makeBacklogTools } from "./backlog-tools.mjs";
-import { loadBacklogUi, mountBacklogUi, readLegendMilestones } from "./backlog-ui.mjs";
+import { hasLegend, loadBacklogUi, mountBacklogUi, readLegendMilestones } from "./backlog-ui.mjs";
 import { backlogTasks, findBacklog, parseBacklog, readAdr } from "./backlog.mjs";
 import { liveArtifact, liveSnapshot, makeLiveTool, requestLiveControl } from "./live.mjs";
 import { LiveError, liveScope } from "./live-store.mjs";
@@ -391,7 +391,7 @@ async function serveLive(req, res, target, origin, context, mount) {
             input = await jsonBody(req, "Live control");
         }
         const backlog = await resolveLiveSelection(context, mount);
-        backlog.legendMilestones = legendMilestones(backlog, context.view.mount);
+        backlog.legendMilestones = loadLegendMilestones(backlog, context.view.mount);
         const scope = mount.scope;
         const sessionId = context.sessionId;
         let response;
@@ -443,7 +443,7 @@ async function serveRequest(req, res, authority, context) {
     }
     if (req.method !== "GET") {
         res.setHeader("Allow", "GET");
-        return send(res, 405, "text/plain", "Use a named edit on the selected backlog.");
+        return send(res, 405, "text/plain", "Use GET to open this page.");
     }
     const selection = target.searchParams.get("file") ?? "";
     const mode = target.searchParams.get("view");
@@ -526,8 +526,11 @@ async function closeCanvas(ctx) {
     });
 }
 
-function legendMilestones(backlog, mount) {
-    if (!backlogUi) return undefined;
+// Live's own parser knows only the backlog skill's format, so the adapter reads a backlog with a legend.
+// It is slower, so other files don't go through it.
+function loadLegendMilestones(backlog, mount) {
+    if (!hasLegend(backlog.source)) return undefined;
+    if (!backlogUi) throw new LiveError(503, "This backlog has a legend, and the part that reads legends isn't available in this install.");
     try {
         return readLegendMilestones(backlogUi, backlog, mount);
     } catch (error) {
@@ -545,12 +548,12 @@ async function openBacklog(sessionId, file) {
 
 session = await joinSession({
     tools: {
-        definitions: [makeProgressTool(workspaceFor), makeLiveTool(localDirectory, legendMilestones), ...makeBacklogTools(openBacklog)],
+        definitions: [makeProgressTool(workspaceFor), makeLiveTool(localDirectory, loadLegendMilestones), ...makeBacklogTools(openBacklog)],
     },
     canvases: { definitions: [createCanvas({
         id: "backlog-canvas",
         displayName: "Backlog",
-        description: "Open the current project's Markdown backlog in List, Board, Docs, and Live. To read or edit the backlog, use the backlog_read, backlog_milestone, and backlog_task tools.",
+        description: "Open the current project's Markdown backlog in List, Board, Docs, and Live. To read or edit a backlog, use the backlog_read, backlog_milestone, and backlog_task tools, and pass them the same file.",
         icon: "icon.png",
         inputSchema: {
             type: "object",

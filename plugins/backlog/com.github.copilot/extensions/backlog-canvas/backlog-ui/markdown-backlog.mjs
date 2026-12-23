@@ -10478,6 +10478,8 @@ const TASK_REF = new RegExp("^`(" + TASK_ID + ")`$");
 const ADR_LINK = /^\[([^\]]+)\]\(([^)]+)\)$/;
 const ACTIVE_PREAMBLE = /* @__PURE__ */ new Set(["Quality gate", "Work protocol", "Response format"]);
 const CHECKBOX = /^(?:[-*+]|\d+[.)])\s+\[(?:[xX]|[^\w\]])?\]/;
+const LISTED_CHECKBOX = /^[\s>]*(?:[-*+]|\d+[.)])\s*(?:\([^()[\]]*\)\s*)?\[(?:[xX]|[^\w\]])?\](?![([])|\[[ \t]+\](?![([])/u;
+const COMMENT = /<!--(?:(?!<!--|-->)[^])*-->/g;
 const TITLE_END = /(?:;(?<!&#?\w+;)|:(?<!\s:[\w+-]+:))(?=\s+\S)|\.(?=\s+[^\s\p{Ll}])/uy;
 const MAX_LISTED_LINES = 10;
 function checkboxState(checkbox) {
@@ -10533,6 +10535,45 @@ function parseLine(text2, item, pattern) {
       block: null
     }
   };
+}
+function listLines(lines) {
+  const more = lines.length > MAX_LISTED_LINES ? `, and ${lines.length - MAX_LISTED_LINES} more` : "";
+  return lines.slice(0, MAX_LISTED_LINES).join(", ") + more;
+}
+function blank(source) {
+  return source.replace(/[^\r\n]/g, " ");
+}
+function visibleSource(text2, item) {
+  let visible = "";
+  let from = item.position.start.offset;
+  function visit(node2) {
+    const start = node2.position.start.offset;
+    if (node2.type === "inlineCode" || node2.type === "code" && /[`~]/.test(text2[start])) {
+      const end = node2.position.end.offset;
+      visible += text2.slice(from, start) + blank(text2.slice(start, end));
+      from = end;
+    } else if ("children" in node2) {
+      node2.children.forEach(visit);
+    }
+  }
+  visit(item);
+  return (visible + text2.slice(from, item.position.end.offset)).replace(COMMENT, blank);
+}
+function addMissedLines(text2, item, shown, missed) {
+  let { line } = item.position.start;
+  let offset = item.position.start.offset;
+  for (const source of visibleSource(text2, item).split(/(?<=\n|\r(?!\n))/)) {
+    const checkbox = LISTED_CHECKBOX.exec(source)?.[0];
+    if (checkbox && !shown.has(offset)) missed.push({ offset, line, open: !/[xX-]\]$/.test(checkbox) });
+    offset += source.length;
+    line++;
+  }
+}
+function shownLines(text2, milestones) {
+  return new Set(milestones.flatMap(({ source, tasks }) => [
+    source.checkbox,
+    ...tasks.flatMap((task2) => [task2.source.checkbox, ...task2.fieldValues.map(({ value }) => value.start)])
+  ]).map((offset) => lineStart(text2, offset)));
 }
 function addTaskField(text2, item, fields, values) {
   const offset = item.position?.start.offset;
@@ -10749,9 +10790,7 @@ function legendWarnings(legend, milestones, missed) {
   const phases = new Set(milestones.map(({ milestone: milestone2 }) => milestone2.phase));
   const warnings = ["current", "next"].filter((phase2) => legend[phase2] !== void 0 && !phases.has(phase2)).map((phase2) => `The legend's ${phase2} milestone, "${legend[phase2]}", wasn't found. Use the ID of an active milestone with tasks, or its heading if it has no ID.`);
   if (!missed.length) return warnings;
-  const more = missed.length > MAX_LISTED_LINES ? `, and ${missed.length - MAX_LISTED_LINES} more` : "";
-  const lines = missed.slice(0, MAX_LISTED_LINES).join(", ") + more;
-  return [...warnings, `These lines have a checkbox but don't match the legend's task, so they aren't shown: ${lines}.`];
+  return [...warnings, `These lines have a checkbox but don't match the legend's task, so they aren't shown: ${listLines(missed)}.`];
 }
 function parseWithLegend(text2, head, blocks, legend) {
   const { sections, missed } = readLegendSections(text2, blocks, legend);
@@ -10769,6 +10808,7 @@ function parseWithLegend(text2, head, blocks, legend) {
     areas: null,
     archive: null,
     hasLegend: true,
+    missed: [],
     warnings: legendWarnings(legend, milestones, missed.map((line) => line + headLines))
   };
 }
@@ -10786,6 +10826,7 @@ function parseBacklog(source) {
   let section;
   let areas = null;
   let archive = null;
+  const missed = [];
   let previous2;
   for (const [index2, block] of blocks.entries()) {
     if (index2 === 0 && block.type === "heading" && block.depth === 1) continue;
@@ -10800,20 +10841,26 @@ function parseBacklog(source) {
     if (region === "archive" && archive) archive.end = block.position.end.offset;
     previous2 = block;
     if (section === "Task areas" && block.type === "paragraph") areas ??= readAreas(text2, block);
-    if (region === "other" || block.type !== "list" || block.ordered) continue;
+    if (block.type !== "list" || block.ordered || !block.children.some((item) => MILESTONE.test(firstLine(text2, item.position.start.offset)))) continue;
+    const before = milestones.length;
+    const mixed = [];
     for (const item of block.children) {
-      const parsed = parseMilestone(text2, item, region === "archive");
+      const parsed = region === "other" ? null : parseMilestone(text2, item, region === "archive");
+      if (!parsed?.milestone.canMoveTasks) mixed.push(item);
       if (!parsed) continue;
       parsed.milestone.key = milestoneKey(keys, `${region}:${parsed.milestone.id}`);
       milestones.push(parsed);
       introEnd ??= item.position?.start.offset;
     }
+    const shown = mixed.length ? shownLines(text2, milestones.slice(before)) : /* @__PURE__ */ new Set();
+    for (const item of mixed) addMissedLines(text2, item, shown, missed);
   }
   if (milestones.length === 0) {
-    throw new MarkdownBacklogError(422, "No supported backlog milestones found. Use the backlog-skill Markdown format, or describe the file's own format with a legend in its front matter.");
+    throw new MarkdownBacklogError(422, "No supported backlog milestones found. Use the backlog-skill Markdown format, or describe the file's own format with a legend in front matter at the very top of the file.");
   }
   checkTaskIds(milestones);
-  return { text: text2, head, intro: text2.slice(0, introEnd), milestones, areas, archive, hasLegend: false, warnings: [] };
+  const warnings = missed.length ? [`These lines have a checkbox but don't match the backlog skill's format, so they aren't shown: ${listLines(missed.map(({ line }) => line))}.`] : [];
+  return { text: text2, head, intro: text2.slice(0, introEnd), milestones, areas, archive, hasLegend: false, missed, warnings };
 }
 const PHASES = ["current", "next", "future"];
 const READ_ONLY = "Archive entries are read-only.";
@@ -11057,7 +11104,12 @@ function finishMilestone(backlog, id2) {
   const open = target.milestone.tasks.filter((task2) => task2.checkbox === " ").map((task2) => task2.id);
   if (open.length) refuse(`Finish or skip ${open.join(", ")} before marking ${id2} done.`);
   const { text: text2 } = backlog;
-  const insertion = archivePlace(backlog, lineEnding(text2, blockOf(target).end));
+  const block = blockOf(target);
+  const missed = backlog.missed.filter((line) => line.open && line.offset >= block.start && line.offset < block.end);
+  if (missed.length) {
+    refuse(`${id2} still has an open checkbox on these lines: ${listLines(missed.map(({ line }) => line))}. Close them in the file first.`);
+  }
+  const insertion = archivePlace(backlog, lineEnding(text2, block.end));
   insertion.value += rewriteMilestone(text2, target, { phase: "done", checkbox: "x" });
   return moveMilestone(backlog, target, insertion, { ...target.milestone, phase: "done", checkbox: "x", canMoveTasks: false });
 }

@@ -22,7 +22,7 @@ function operation(kind, properties, required) {
     return object({
         kind: choice(kind),
         file: text(400),
-        taskId: text(64, "^\\S+$"),
+        taskId: text(200, "^\\S+$"),
         ...properties,
     }, ["kind", "taskId", ...required]);
 }
@@ -153,7 +153,7 @@ function checkpointResult(backlog, taskId, task, rules, report) {
     };
 }
 
-async function reportTask(input, invocation, localDirectory, legendMilestones) {
+async function reportTask(input, invocation, localDirectory, loadLegendMilestones) {
     if (!input || !Object.hasOwn(operations, input.kind)) throw new LiveError(422, "Choose checkpoint, update, acknowledge, or complete.");
     validate(input, operations[input.kind], "report");
     const directory = await localDirectory(invocation.sessionId);
@@ -167,7 +167,7 @@ async function reportTask(input, invocation, localDirectory, legendMilestones) {
     }
     if (!backlog) throw new LiveError(404, "No workspace Markdown backlog was found.");
     if (invocation.signal?.aborted) throw new LiveError(409, "The report call is no longer active.");
-    const { tasks, rules } = liveBacklog(backlog.source, legendMilestones(backlog));
+    const { tasks, rules } = liveBacklog(backlog.source, loadLegendMilestones(backlog));
     const task = taskFor(tasks, input.taskId);
     const scope = liveScope(backlog);
     const owner = ownerKey(invocation.sessionId);
@@ -183,14 +183,14 @@ async function reportTask(input, invocation, localDirectory, legendMilestones) {
     return checkpointResult(backlog, input.taskId, task, rules, report);
 }
 
-export function makeLiveTool(localDirectory, legendMilestones) {
+export function makeLiveTool(localDirectory, loadLegendMilestones) {
     return {
         name: "report_backlog_task",
         description: "Report Live work on one task in this local backlog. Checkpoint before starting and at safe boundaries; acknowledge the exact pause or resume request and honor it. Complete only with concrete evidence for the current rules. Share only when explicitly authorized.",
         parameters: { type: "object", oneOf: Object.values(operations) },
         async handler(input, invocation) {
             try {
-                return JSON.stringify(await reportTask(input, invocation, localDirectory, legendMilestones));
+                return JSON.stringify(await reportTask(input, invocation, localDirectory, loadLegendMilestones));
             } catch (error) {
                 if (error instanceof LiveError) return { resultType: "failure", textResultForLlm: error.message };
                 process.stderr.write(`Backlog Live report failed: ${error.code ?? error.name}\n`);

@@ -112,16 +112,13 @@ async function setup(t, { shipped = false } = {}) {
         const page = await fetch(pane ?? live).then((response) => response.text());
         const livePath = page.match(/data-live-url="([^"]+)"/)?.[1];
         const endpoint = livePath && new URL(livePath, url);
+        const call = async (tool, input, invocation) => {
+            const result = await tools[tool](input, { sessionId, ...invocation });
+            return typeof result === "string" ? JSON.parse(result) : result;
+        };
         return {
-            url, pane, page, endpoint, canvas, context, tools,
-            call: async (tool, input) => {
-                const result = await tools[tool](input, { sessionId });
-                return typeof result === "string" ? JSON.parse(result) : result;
-            },
-            report: async (input, invocation = {}) => {
-                const result = await tools.report_backlog_task(input, { sessionId, ...invocation });
-                return typeof result === "string" ? JSON.parse(result) : result;
-            },
+            url, pane, page, endpoint, canvas, context, tools, call,
+            report: (input, invocation) => call("report_backlog_task", input, invocation),
             snapshot: async () => {
                 const response = await fetch(endpoint, { headers });
                 assert.equal(response.status, 200);
@@ -311,6 +308,14 @@ test("the backlog template requires evidence only for its six Quality gate steps
     ]);
 });
 
+test("a # heading ends the quality gate, and only a changed rule changes the rules revision", () => {
+    const rules = (gate, box) => liveBacklog(`# Plan\n\n## Quality gate\n\n${gate}\n# Phase 1: Start\n\n- [${box}] **APP-1** One\n`).rules;
+    const { items, revision } = rules("Run the tests.\n", " ");
+    assert.deepEqual(items.map(({ prompt }) => prompt), ["Run the tests."]);
+    assert.equal(rules("Run the tests.\n\n\n", "x").revision, revision);
+    assert.notEqual(rules("Run every test.\n", " ").revision, revision);
+});
+
 test("backlog headings and tables handle long spacing without delaying rendering", () => {
     const padding = " ".repeat(40_000);
     const title = `Release${padding}notes`;
@@ -406,6 +411,10 @@ test("legacy read-only details and session progress still work without the bundl
     });
     assert.equal(done.markdownChanged, false);
     assert.equal(await readFile(join(project, "simple.md"), "utf8"), simple);
+
+    await writeFile(join(project, "legend.md"), '---\nlegend:\n  milestone: "## {title}"\n  task: "- [ ] {id}: {title}"\n---\n\n## Start\n\n- [ ] APP-1: Pick a name\n');
+    const unread = await panel.report({ ...update, file: "legend.md", taskId: "APP-1" });
+    assert.match(unread.textResultForLlm, /This backlog has a legend.*isn't available in this install/);
 });
 
 test("the read-only view is still available when the adapter cannot open a file", async (t) => {
@@ -774,18 +783,29 @@ test("agents plan, change, and finish a backlog through the tools while the canv
     for (const [tool, input, message] of [
         ["backlog_milestone", { op: "delete", id: "M2" }, /Only an empty milestone/],
         ["backlog_task", { op: "add", milestone: "M2", area: "OTHER", title: "Uncovered" }, /OTHER is a new area/],
-        ["backlog_task", { op: "delete", id: "M2", kind: "milestone" }, /M2 is not in this backlog/],
+        ["backlog_task", { op: "delete", id: "M2" }, /M2 is not in this backlog/],
+        ["backlog_task", { op: "delete", id: "M2", kind: "milestone" }, /doesn't take kind/],
         ["backlog_task", { op: "done", id: "CACHE001", file: "../outside.md" }, /outside this workspace/],
         ["backlog_task", { op: "done", id: "CACHE001", file: "missing.md" }, /not found/],
         ["backlog_task", { op: "done", id: "CACHE001", revision: revision.slice(1) }, /isn't its revision\. Call backlog_read/],
         ["backlog_read", { milestone: "M9" }, /no milestone M9\. Use one of: M2, M1/],
-        ["backlog_read", { id: "CACHE009" }, /CACHE009 is not in this backlog/],
+        ["backlog_read", { id: "M2" }, /no task M2\. Pass milestone to read a milestone/],
+        ["backlog_read", { taskId: "CACHE001" }, /doesn't take taskId\. Use file, milestone, id\./],
     ]) {
-        const refused = await panel.call(tool, { revision, ...input });
+        const refused = await panel.call(tool, tool === "backlog_read" ? input : { revision, ...input });
         assert.equal(refused.resultType, "failure");
         assert.match(refused.textResultForLlm, message);
     }
+    const cancelled = await panel.call("backlog_task", { op: "done", id: "CACHE001", revision }, { signal: AbortSignal.abort() });
+    assert.match(cancelled.textResultForLlm, /cancelled/);
     assert.equal(await readFile(file, "utf8"), saved);
+
+    const hiddenTask = "* (current) [ ] **M1:** Deploy\n  * [x] **SYNC001:** Queue changes\n  * [ ] Write the docs\n";
+    await writeFile(file, hiddenTask);
+    const { warnings, revision: latest } = await panel.call("backlog_read", {});
+    assert.match(warnings[0], /aren't shown: 3\./);
+    assert.match((await panel.call("backlog_milestone", { op: "done", id: "M1", revision: latest })).textResultForLlm, /still has an open checkbox.*: 3\./);
+    assert.equal(await readFile(file, "utf8"), hiddenTask);
 });
 
 test("a backlog with a legend opens, takes Live reports, and is shortened step by step when long", async (t) => {
@@ -810,6 +830,7 @@ test("a backlog with a legend opens, takes Live reports, and is shortened step b
     await panel.report({ ...step, taskId: "APP-4" });
     assert.deepEqual((await panel.snapshot()).active.map(({ title }) => title).sort(), ["Later / Someday", "Release 2 Speed / Load faster"]);
     assert.equal((await panel.report({ ...step, taskId: "APP-3" })).resultType, "failure");
+    assert.match((await panel.report({ ...step, taskId: "A".repeat(200) })).textResultForLlm, /must identify one/);
     const badLegend = /The legend in this file's front matter can't be used: task must look like/;
     await writeFile(file, initial.replace("{title} {details}", "{name}"));
     assert.match((await panel.report({ ...step, taskId: "APP-2" })).textResultForLlm, badLegend);
@@ -830,11 +851,16 @@ test("a backlog with a legend opens, takes Live reports, and is shortened step b
     assert.deepEqual(overview.milestones.map(({ id, open, tasks }) => [id, open, tasks]),
         [["Release 1", 1, undefined], ["Release 2", 1, undefined], ["Release 3", 400, undefined], ["", 1, undefined]]);
     const release = await panel.call("backlog_read", { milestone: "Release 3" });
-    assert.match(release.omitted, /^Notes.*Pass id/);
+    assert.match(release.omitted, /^Notes, dependencies, and ADR links.*Pass id/);
     assert.deepEqual(release.milestones[0].tasks[399], { id: "BIG-399", title: "Task 399", checkbox: " " });
     const one = await panel.call("backlog_read", { id: "BIG-7" });
     assert.deepEqual(one.milestones.map(({ id, open, tasks }) => [id, open, tasks.map((item) => item.id)]), [["Release 3", 400, ["BIG-7"]]]);
     assert.match(one.milestones[0].tasks[0].fields.notes[0], /^More about it\./);
+
+    const russian = Array.from({ length: 100 }, (_, i) => `- [ ] **RU-${i}** Задача ${i}. ${"Подробности. ".repeat(6)}`).join("\n");
+    await writeFile(file, initial.replace("## Later\n", `## Release 3 - Big\n\n${russian}\n\n## Later\n`));
+    const answer = JSON.stringify(await panel.call("backlog_read", {}));
+    assert.ok(Buffer.byteLength(answer) <= 20_480, "Copilot moves an answer over 20,480 bytes to a file.");
 });
 
 test("the shipped backlog UI opens full-page with Live and the real Markdown adapter", async (t) => {

@@ -75,7 +75,8 @@ export function liveRules(sections) {
     for (const { title, body } of sections) {
         const group = ruleSections.get(title.trim().toLowerCase());
         if (!group) continue;
-        relevant.push([group, body]);
+        // Finishing the last active milestone leaves an extra blank line here, which doesn't change a rule.
+        relevant.push([group, body.filter((line) => line.trim())]);
         for (const prompt of requirementTexts(markdownBlocks(body, group), group)) {
             const number = (counts.get(group) ?? 0) + 1;
             counts.set(group, number);

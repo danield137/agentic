@@ -78,7 +78,7 @@ If none exists, create one from `assets/templates/backlog.md`.
 
 If the file has its own format, keep it: see [Backlogs in another format](#backlogs-in-another-format). The rest of this workflow is for files in this skill's format.
 
-When the `backlog_read`, `backlog_milestone`, and `backlog_task` tools are available, use them for changes. They number tasks, add new areas to Task areas, and move finished milestones to the Archive. Edit the Markdown directly for everything else, such as the instructions and the quality gate.
+When the `backlog_read`, `backlog_milestone`, and `backlog_task` tools are available, use them for changes. They number tasks, add new areas to Task areas, and move finished milestones to the Archive. Skip work that isn't happening, and delete only a task added by mistake, because its number can be used again. Edit the Markdown directly for everything else, such as the instructions and the quality gate.
 
 When updating an existing backlog, add `## Mandatory instructions`, `## Task areas`, and `## Quality gate` before the active milestones if any is missing. Preserve explicitly named requirements and replacement gates; otherwise use BRCGBC.
 
@@ -155,7 +155,7 @@ Before finalizing:
 
 An established backlog may have its own IDs, headings, and rules, and its IDs may appear in code and commits. Don't convert it to this skill's format, or add this skill's sections to it, unless the user asks for that. Follow the conventions and instructions in the file.
 
-To open such a backlog in the Backlog canvas, describe its lines with a `legend` in its front matter:
+The Backlog canvas, its tools, and Live can use such a backlog once a `legend` describes its lines. Without one, edit the file directly. The legend goes in the front matter, the text between two `---` lines at the very top of the file:
 
 ```yaml
 ---
@@ -164,7 +164,7 @@ legend:
   task: "- [ ] **{id}** {title} {details}"
   needs-person: 🧑
   current: Milestone 3
-  next: Milestone 1
+  next: Milestone 4
 ---
 ```
 
