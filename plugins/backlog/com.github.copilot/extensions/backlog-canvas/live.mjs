@@ -22,7 +22,7 @@ function operation(kind, properties, required) {
     return object({
         kind: choice(kind),
         file: text(400),
-        taskId: text(64, "^[A-Z]+(?:_[A-Z]+)*[0-9]{3}$"),
+        taskId: text(64, "^\\S+$"),
         ...properties,
     }, ["kind", "taskId", ...required]);
 }
@@ -153,7 +153,7 @@ function checkpointResult(backlog, taskId, task, rules, report) {
     };
 }
 
-async function reportTask(input, invocation, localDirectory) {
+async function reportTask(input, invocation, localDirectory, legendMilestones) {
     if (!input || !Object.hasOwn(operations, input.kind)) throw new LiveError(422, "Choose checkpoint, update, acknowledge, or complete.");
     validate(input, operations[input.kind], "report");
     const directory = await localDirectory(invocation.sessionId);
@@ -167,7 +167,7 @@ async function reportTask(input, invocation, localDirectory) {
     }
     if (!backlog) throw new LiveError(404, "No workspace Markdown backlog was found.");
     if (invocation.signal?.aborted) throw new LiveError(409, "The report call is no longer active.");
-    const { tasks, rules } = liveBacklog(backlog.source);
+    const { tasks, rules } = liveBacklog(backlog.source, legendMilestones(backlog));
     const task = taskFor(tasks, input.taskId);
     const scope = liveScope(backlog);
     const owner = ownerKey(invocation.sessionId);
@@ -183,14 +183,14 @@ async function reportTask(input, invocation, localDirectory) {
     return checkpointResult(backlog, input.taskId, task, rules, report);
 }
 
-export function makeLiveTool(localDirectory) {
+export function makeLiveTool(localDirectory, legendMilestones) {
     return {
         name: "report_backlog_task",
         description: "Report Live work on one task in this local backlog. Checkpoint before starting and at safe boundaries; acknowledge the exact pause or resume request and honor it. Complete only with concrete evidence for the current rules. Share only when explicitly authorized.",
         parameters: { type: "object", oneOf: Object.values(operations) },
         async handler(input, invocation) {
             try {
-                return JSON.stringify(await reportTask(input, invocation, localDirectory));
+                return JSON.stringify(await reportTask(input, invocation, localDirectory, legendMilestones));
             } catch (error) {
                 if (error instanceof LiveError) return { resultType: "failure", textResultForLlm: error.message };
                 process.stderr.write(`Backlog Live report failed: ${error.code ?? error.name}\n`);
@@ -212,7 +212,7 @@ function liveRow(report, title, owner, rules) {
 
 export function liveSnapshot(backlog, scope, sessionId) {
     const owner = ownerKey(sessionId);
-    const { tasks, rules } = liveBacklog(backlog.source);
+    const { tasks, rules } = liveBacklog(backlog.source, backlog.legendMilestones);
     const active = [];
     const completed = [];
     for (const report of listLiveReports(scope)) {
@@ -249,7 +249,7 @@ export function requestLiveControl(backlog, scope, sessionId, input) {
     validate(input, controlInput, "control");
     const owner = ownerKey(sessionId);
     if (!visibleTo(readLiveReport(scope, input.id), owner)) throw new LiveError(404, "That Live report is not available in this backlog.");
-    const { tasks } = liveBacklog(backlog.source);
+    const { tasks } = liveBacklog(backlog.source, backlog.legendMilestones);
     const record = changeLiveReport(scope, input.id, (current) => requestCommand(current, input, tasks, owner));
     return { state: workState(record), revision: controlRevision(record, tasks.get(record.taskId).title) };
 }

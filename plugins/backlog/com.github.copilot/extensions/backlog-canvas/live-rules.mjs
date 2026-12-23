@@ -89,14 +89,14 @@ export function liveRules(sections) {
     return { revision: liveKey(relevant, items), items };
 }
 
-export function liveBacklog(source) {
-    const doc = parseBacklog(source);
+export function liveBacklog(source, legendMilestones) {
+    const doc = { ...parseBacklog(source), ...(legendMilestones && { active: legendMilestones, archive: [] }) };
     const tasks = new Map();
     for (const [milestones, active] of [[doc.active, true], [doc.archive, false]]) {
         for (const milestone of milestones) {
             for (const task of milestone.tasks) {
                 tasks.set(task.id, tasks.has(task.id) ? null : {
-                    title: `${milestone.id} ${milestone.title} / ${task.title}`,
+                    title: `${milestone.id} ${milestone.title} / ${task.title}`.trimStart(),
                     open: active && milestone.phase !== "done" && milestone.status === "planned" && task.status === "planned",
                     skipped: task.status === "skipped",
                 });

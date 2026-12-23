@@ -2,7 +2,7 @@ import { realpathSync } from "node:fs";
 import { readFile, readdir } from "node:fs/promises";
 import { extname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { portableFileName } from "./backlog.mjs";
+import { portableFileName, status } from "./backlog.mjs";
 
 const mediaTypes = new Map([
     [".html", "text/html"],
@@ -86,40 +86,14 @@ export function mountBacklogUi(ui, basePath, file, isCurrent) {
     });
 }
 
-const id = { type: "string", minLength: 1, maxLength: 200 };
-
-export const editInput = {
-    type: "object",
-    properties: {
-        file: { type: "string", minLength: 1 },
-        revision: { type: "string", pattern: "^[0-9a-f]{64}$" },
-        edit: {
-            oneOf: [
-                {
-                    type: "object",
-                    properties: {
-                        kind: { type: "string", const: "update" },
-                        id,
-                        title: { type: "string", maxLength: 8000 },
-                        completed: { type: "boolean" },
-                    },
-                    required: ["kind", "id"],
-                    additionalProperties: false,
-                },
-                {
-                    type: "object",
-                    properties: {
-                        kind: { type: "string", const: "move-task" },
-                        id,
-                        milestoneId: id,
-                        afterId: { type: ["string", "null"], minLength: 1, maxLength: 200 },
-                    },
-                    required: ["kind", "id", "milestoneId", "afterId"],
-                    additionalProperties: false,
-                },
-            ],
-        },
-    },
-    required: ["file", "revision", "edit"],
-    additionalProperties: false,
-};
+// Live's own parser knows only the backlog skill's format, so it takes a backlog with a legend from the adapter.
+// The adapter reads a file more slowly, so files without a legend don't go through it.
+export function readLegendMilestones(ui, file, mount) {
+    if (!/^\uFEFF?---\s/.test(file.source) || !/^legend:/m.test(file.source)) return undefined;
+    const { hasLegend, milestones } = (mount ?? ui.createMarkdownBacklog(file.path, { root: file.root })).read();
+    if (!hasLegend) return undefined;
+    return milestones.map((milestone) => ({
+        ...milestone, status: status(milestone.checkbox),
+        tasks: milestone.tasks.map((task) => ({ ...task, status: status(task.checkbox) })),
+    }));
+}

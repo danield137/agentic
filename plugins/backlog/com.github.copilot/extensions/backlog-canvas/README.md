@@ -20,16 +20,64 @@ latest step, timestamp, and up to five updates. **Pause work** or **Resume
 work** stays pending until the reporting agent acknowledges the request.
 Live shows session progress when reported and keeps accepted handoffs in
 **Completed**. Handoffs do not edit the Markdown.
-
-The backlog UI edits files in the
-[backlog skill format](../../../skills/backlog/assets/templates/backlog.md).
-Use `read_backlog` to obtain the selected file and its revision. Task notes
-are in `fields.notes`. Call `edit_backlog` with the file, revision, and one
-named edit. Existing edits are title changes, task completion or reopening,
-and supported task moves. If the file changed, read it again before editing.
-`report_backlog_progress` continues to work without modifying the backlog.
 See the [Live agent calls](../../../../../docs/backlog-canvas-live.md) for task reporting
 and completion evidence.
+
+## Edit with an agent
+
+Agents read and edit a backlog with three tools, whether the canvas is open or
+closed. An open canvas shows their changes within two seconds.
+
+| Tool | What it does |
+| --- | --- |
+| `backlog_read` | Returns the milestones, the tasks, and the `revision` that edits need. A long backlog comes back shortened: pass `milestone` or `id` to read part of it. |
+| `backlog_milestone` | `add`, `update`, `done`, or `delete` a milestone. |
+| `backlog_task` | `add`, `update`, `done`, `reopen`, `skip`, or `delete` a task. |
+
+For example, `backlog_task({ op: "done", id: "SYNC004", revision })` completes a
+task and returns its `id` and the new `revision`. Every tool takes an optional
+`file`; without it, they use the project's default backlog. If the file changed
+since that revision, the edit fails and nothing is written: read it again first.
+
+`report_backlog_progress` continues to work without modifying the backlog.
+
+## Open a backlog in another format
+
+The canvas opens files in the
+[backlog skill format](../../../skills/backlog/assets/templates/backlog.md) as
+they are. For a backlog that is written another way, don't convert it. Add a
+legend to its front matter:
+
+```yaml
+---
+legend:
+  milestone: "## {id} - {title}"
+  task: "- [ ] **{id}** {title} {details}"
+  needs-person: 🧑
+  current: Milestone 3
+  next: Milestone 1
+---
+```
+
+This reads `## Milestone 3 - Faster start` as the current milestone, and
+`- [ ] 🧑 **APP-12** Pick a cache size. Ask the owner first.` as a task that
+waits for a person, titled "Pick a cache size".
+
+| Setting | Value |
+| --- | --- |
+| `milestone` | A milestone's heading. It ends with `{title}`; `{id}` is optional. |
+| `task` | A task's line. It starts with `- [ ] ` and has `{id}`, then `{title}`. With `{details}` at the end, a title stops at the first `.`, `:`, or `;` with more text after it, and the rest becomes the task's note. |
+| `needs-person` | Optional. The mark after the checkbox on tasks that wait for a person. |
+| `current`, `next` | Optional. One milestone each, by its ID, or by its heading when it has no ID. Other milestones are future, and `Archive` is the read-only Archive. |
+
+Put a value in quotes when it starts with `#` or `-` or contains `: `. A task's
+ID can't contain spaces or `*`. A title that continues on the next line is shown
+on one line. A heading at the milestone's level or above that has tasks under it
+is shown as a milestone even when it doesn't match `milestone`, so no task is
+hidden. The canvas lists lines that have a checkbox but don't match `task`.
+
+In these files, the canvas and the tools change only a task's checkbox and
+title. Add, move, or delete tasks in the file itself.
 
 ## Install
 

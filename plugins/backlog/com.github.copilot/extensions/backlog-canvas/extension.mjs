@@ -3,7 +3,8 @@ import { readFile, realpath } from "node:fs/promises";
 import { createServer } from "node:http";
 import { isAbsolute } from "node:path";
 import { CanvasError, createCanvas, joinSession } from "@microsoft/copilot-sdk/extension";
-import { editInput, loadBacklogUi, mountBacklogUi } from "./backlog-ui.mjs";
+import { makeBacklogTools } from "./backlog-tools.mjs";
+import { loadBacklogUi, mountBacklogUi, readLegendMilestones } from "./backlog-ui.mjs";
 import { backlogTasks, findBacklog, parseBacklog, readAdr } from "./backlog.mjs";
 import { liveArtifact, liveSnapshot, makeLiveTool, requestLiveControl } from "./live.mjs";
 import { LiveError, liveScope } from "./live-store.mjs";
@@ -35,11 +36,11 @@ function workspaceFor(sessionId) {
 
 async function localDirectory(sessionId) {
     if (!session || session.sessionId !== sessionId || !session.rpc?.metadata?.snapshot) {
-        throw new LiveError(403, "Live requires the reporting session's local workspace context.");
+        throw new LiveError(403, "Backlog tools need this session's local workspace.");
     }
     const snapshot = await session.rpc.metadata.snapshot();
     if (snapshot.sessionId !== sessionId || snapshot.isRemote !== false || !isAbsolute(snapshot.workingDirectory ?? "")) {
-        throw new LiveError(403, "Live requires the reporting session's local workspace context.");
+        throw new LiveError(403, "Backlog tools need this session's local workspace.");
     }
     return snapshot.workingDirectory;
 }
@@ -390,6 +391,7 @@ async function serveLive(req, res, target, origin, context, mount) {
             input = await jsonBody(req, "Live control");
         }
         const backlog = await resolveLiveSelection(context, mount);
+        backlog.legendMilestones = legendMilestones(backlog, context.view.mount);
         const scope = mount.scope;
         const sessionId = context.sessionId;
         let response;
@@ -524,52 +526,37 @@ async function closeCanvas(ctx) {
     });
 }
 
-async function selectedMount(ctx) {
-    const panel = await servers.get(ctx.instanceId);
-    const mount = panel?.context.sessionId === ctx.sessionId && !panel.context.selecting && panel.context.view?.mount;
-    if (!mount) throw new CanvasError("backlog_not_editable", "Open a supported workspace Markdown backlog in this canvas first.");
-    return mount;
-}
-
-async function withBacklog(ctx, run) {
-    const mount = await selectedMount(ctx);
+function legendMilestones(backlog, mount) {
+    if (!backlogUi) return undefined;
     try {
-        return { file: mount.name, ...run(mount) };
+        return readLegendMilestones(backlogUi, backlog, mount);
     } catch (error) {
         if (!(error instanceof backlogUi.MarkdownBacklogError)) throw error;
-        throw new CanvasError(error.status === 409 ? "backlog_stale" : "backlog_edit_failed", error.message);
+        throw new LiveError(error.status, error.message);
     }
 }
 
+async function openBacklog(sessionId, file) {
+    if (!backlogUi) throw new LiveError(503, "The backlog editor isn't available in this install. Edit the Markdown file directly.");
+    const backlog = await findCanvasBacklog(await localDirectory(sessionId), file);
+    if (!backlog) throw new LiveError(404, "No Markdown backlog was found. Pass its path in file.");
+    return Object.assign(backlogUi.createMarkdownBacklog(backlog.path, { root: backlog.root }), { name: backlog.name });
+}
+
 session = await joinSession({
-    tools: { definitions: [makeProgressTool(workspaceFor), makeLiveTool(localDirectory)] },
+    tools: {
+        definitions: [makeProgressTool(workspaceFor), makeLiveTool(localDirectory, legendMilestones), ...makeBacklogTools(openBacklog)],
+    },
     canvases: { definitions: [createCanvas({
         id: "backlog-canvas",
         displayName: "Backlog",
-        description: "Open the current project's Markdown backlog and Live task reports, with named edits when available.",
+        description: "Open the current project's Markdown backlog in List, Board, Docs, and Live. To read or edit the backlog, use the backlog_read, backlog_milestone, and backlog_task tools.",
         icon: "icon.png",
         inputSchema: {
             type: "object",
             properties: { file: { type: "string", minLength: 1, description: "Workspace-relative Markdown file; omit to auto-detect." } },
             additionalProperties: false,
         },
-        actions: [
-            {
-                name: "read_backlog",
-                description: "Read the selected file's milestone and task snapshot and revision before editing it.",
-                handler: (ctx) => withBacklog(ctx, (mount) => mount.read()),
-            },
-            {
-                name: "edit_backlog",
-                description: "Apply one requested title, task completion/reopen, or task move using the selected file and revision from read_backlog. Do not retry stale edits without reading again.",
-                inputSchema: editInput,
-                handler: (ctx) => withBacklog(ctx, (mount) => {
-                    const { file, revision, edit } = ctx.input;
-                    if (file !== mount.name) throw new CanvasError("backlog_stale", "The canvas selected a different file. Read it again before editing.");
-                    return mount.edit(revision, edit);
-                }),
-            },
-        ],
         open: openCanvas,
         onClose: closeCanvas,
     })] },

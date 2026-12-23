@@ -2,7 +2,9 @@
 
 Live shows actual agent reports for a selected local Markdown backlog. Use
 stable task IDs from that file. No separate setup, credentials, or
-Markdown changes are needed.
+Markdown changes are needed. A backlog in
+[another format](../plugins/backlog/com.github.copilot/extensions/backlog-canvas/README.md#open-a-backlog-in-another-format)
+works too, once it has a legend.
 
 Open **Live** alongside **List**, **Board**, and **Docs**. Live shows posted
 session progress and keeps handoffs under **Completed**, collapsed by default.
@@ -64,7 +66,7 @@ results for every required step and field. Completion can reuse evidence
 already posted against the same rules revision; a rules change requires current
 evidence. The tool checks coverage and rejects placeholders. It cannot
 independently prove that an agent ran a test or benchmark. A handoff does not
-check off the Markdown task; existing Markdown editing tools are unchanged.
+check off the Markdown task; use `backlog_task` for that.
 
 ## Scope and limits
 

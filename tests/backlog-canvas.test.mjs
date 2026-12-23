@@ -114,6 +114,10 @@ async function setup(t, { shipped = false } = {}) {
         const endpoint = livePath && new URL(livePath, url);
         return {
             url, pane, page, endpoint, canvas, context, tools,
+            call: async (tool, input) => {
+                const result = await tools[tool](input, { sessionId });
+                return typeof result === "string" ? JSON.parse(result) : result;
+            },
             report: async (input, invocation = {}) => {
                 const result = await tools.report_backlog_task(input, { sessionId, ...invocation });
                 return typeof result === "string" ? JSON.parse(result) : result;
@@ -382,8 +386,7 @@ test("legacy read-only details and session progress still work without the bundl
     assert.match(html, /Verify retries/);
     assert.match(html, /id="completion-reports"/);
     assert.doesNotMatch(html, /<iframe/);
-    assert.deepEqual(panel.canvas.actions.map(({ name }) => name), ["read_backlog", "edit_backlog"]);
-    await assert.rejects(panel.canvas.actions[0].handler(panel.context), { code: "backlog_not_editable" });
+    assert.match((await panel.call("backlog_read", {})).textResultForLlm, /isn't available in this install/);
     const report = panel.tools.report_backlog_progress;
     const invocation = { sessionId: panel.context.sessionId };
     const progress = new URL(html.match(/data-progress-url="([^"]+)"/)[1], panel.url);
@@ -414,8 +417,7 @@ test("the read-only view is still available when the adapter cannot open a file"
     const html = await response.text();
     assert.match(html, /The backlog UI could not open this file/);
     assert.match(html, /There are no milestones here/);
-    const [read] = panel.canvas.actions;
-    await assert.rejects(read.handler(panel.context), { code: "backlog_not_editable" });
+    assert.match((await panel.call("backlog_read", { file: "notes.md" })).textResultForLlm, /No supported backlog milestones/);
 });
 
 test("nested backlog names use forward slashes with Windows path separators", async (t) => {
@@ -565,8 +567,7 @@ test("the full-page filename menu validates selection before rotating the mount"
     assert.equal(otherUi.search, "");
     assert.ok(otherUi.pathname.endsWith("/"));
     assert.notEqual(otherUi.pathname, ui.pathname);
-    const [read] = panel.canvas.actions;
-    assert.equal((await read.handler(panel.context)).file, "other.md");
+    assert.equal((await describeHost(otherUi)).changeFile.current, "other.md");
     const reopened = await panel.canvas.open(panel.context);
     assert.equal(reopened.url, otherUi.href);
     await status(fetch(reopened.url, { redirect: "manual" }), 200);
@@ -746,6 +747,96 @@ test("every canvas file is below the repo-folder install size limit", async () =
     assert.deepEqual(oversized.sort(), [], "Repo-folder install requires files smaller than 1,000,000 bytes.");
 });
 
+test("agents plan, change, and finish a backlog through the tools while the canvas is closed", async (t) => {
+    const { open, project } = await setup(t, { shipped: true });
+    const file = join(project, "backlog.md");
+    const areas = "# Plan\n\n## Task areas\n\n| Area | Covers |\n| --- | --- |\n| `DEPLOY` | Releases |\n";
+    const gate = "\n## Quality gate\n\nCheck the result.\n\n---\n\n";
+    await writeFile(file, `${areas}${gate}* (current) [ ] **M1:** Deploy\n  * [ ] **DEPLOY031:** Verify retries\n`);
+    const panel = await open("planner");
+    await panel.canvas.onClose(panel.context);
+    let { revision } = await panel.call("backlog_read", {});
+    for (const [tool, input, id] of [
+        ["backlog_milestone", { op: "add", phase: "next", title: "Tune" }, "M2"],
+        ["backlog_task", { op: "add", milestone: "M2", area: "CACHE", covers: "Caching", title: "Size it", note: "Stay under 1 GB." }, "CACHE001"],
+        ["backlog_task", { op: "done", id: "DEPLOY031" }, "DEPLOY031"],
+        ["backlog_milestone", { op: "done", id: "M1" }, "M1"],
+    ]) {
+        const saved = await panel.call(tool, { ...input, revision });
+        assert.equal(saved.id, id, saved.textResultForLlm);
+        assert.match(saved.revision, /^[0-9a-f]{12}$/);
+        revision = saved.revision;
+    }
+    const saved = `${areas}| \`CACHE\` | Caching |\n${gate}* (next) [ ] **M2:** Tune\n  * [ ] **CACHE001:** Size it\n    * Note: Stay under 1 GB.\n` +
+        "\n---\n\n## Archive\n\n* (done) [x] **M1:** Deploy\n  * [x] **DEPLOY031:** Verify retries\n";
+    assert.equal(await readFile(file, "utf8"), saved);
+
+    for (const [tool, input, message] of [
+        ["backlog_milestone", { op: "delete", id: "M2" }, /Only an empty milestone/],
+        ["backlog_task", { op: "add", milestone: "M2", area: "OTHER", title: "Uncovered" }, /OTHER is a new area/],
+        ["backlog_task", { op: "delete", id: "M2", kind: "milestone" }, /M2 is not in this backlog/],
+        ["backlog_task", { op: "done", id: "CACHE001", file: "../outside.md" }, /outside this workspace/],
+        ["backlog_task", { op: "done", id: "CACHE001", file: "missing.md" }, /not found/],
+        ["backlog_task", { op: "done", id: "CACHE001", revision: revision.slice(1) }, /isn't its revision\. Call backlog_read/],
+        ["backlog_read", { milestone: "M9" }, /no milestone M9\. Use one of: M2, M1/],
+        ["backlog_read", { id: "CACHE009" }, /CACHE009 is not in this backlog/],
+    ]) {
+        const refused = await panel.call(tool, { revision, ...input });
+        assert.equal(refused.resultType, "failure");
+        assert.match(refused.textResultForLlm, message);
+    }
+    assert.equal(await readFile(file, "utf8"), saved);
+});
+
+test("a backlog with a legend opens, takes Live reports, and is shortened step by step when long", async (t) => {
+    const { open, project } = await setup(t, { shipped: true });
+    const file = join(project, "backlog.md");
+    const lines = ["---", "legend:", '  milestone: "## {id} - {title}"', '  task: "- [ ] **{id}** {title} {details}"', "  needs-person: 🧑",
+        "  current: Release 2", "---", "", "# Team backlog", "", "## Release 1 - Start", "", "- [ ] 🧑 **APP-1** Pick a name. Ask the owner.", "",
+        "## Release 2 - Speed", "", "- [ ] **APP-2** Load faster: measure first.", "- [x] **APP-3** Cache pages", "", "## Later", "", "- [ ] **APP-4** Someday", ""];
+    const initial = lines.join("\n");
+    await writeFile(file, initial);
+    const panel = await open("legend", project, "backlog.md");
+    assert.ok(panel.pane, "The backlog opens in the full-page UI.");
+    const whole = await panel.call("backlog_read", {});
+    assert.equal(whole.hasLegend, true);
+    assert.deepEqual(whole.milestones.map(({ id, title, phase, open, done }) => [id, title, phase, open, done]),
+        [["Release 1", "Start", "future", 1, 0], ["Release 2", "Speed", "current", 1, 1], ["", "Later", "future", 1, 0]]);
+    const [task] = whole.milestones[0].tasks;
+    assert.deepEqual([task.title, task.needsPerson, task.fields.notes], ["Pick a name", true, ["Ask the owner."]]);
+
+    const step = { kind: "update", stage: "building", step: "Measuring page loads." };
+    await panel.report({ ...step, taskId: "APP-2" });
+    await panel.report({ ...step, taskId: "APP-4" });
+    assert.deepEqual((await panel.snapshot()).active.map(({ title }) => title).sort(), ["Later / Someday", "Release 2 Speed / Load faster"]);
+    assert.equal((await panel.report({ ...step, taskId: "APP-3" })).resultType, "failure");
+    const badLegend = /The legend in this file's front matter can't be used: task must look like/;
+    await writeFile(file, initial.replace("{title} {details}", "{name}"));
+    assert.match((await panel.report({ ...step, taskId: "APP-2" })).textResultForLlm, badLegend);
+    assert.match((await json(fetch(panel.endpoint, { headers }), 422)).error, badLegend);
+    await writeFile(file, initial);
+
+    const { revision } = await panel.call("backlog_task", { op: "done", id: "APP-2", revision: whole.revision });
+    assert.equal(await readFile(file, "utf8"), initial.replace("[ ] **APP-2**", "[x] **APP-2**"));
+    const added = { op: "add", milestone: "Release 1", area: "APP", title: "New", revision };
+    assert.match((await panel.call("backlog_task", added)).textResultForLlm, /Edit the file/);
+    assert.deepEqual((await panel.snapshot()).active.map(({ taskId }) => taskId), ["APP-4"]);
+
+    const many = Array.from({ length: 400 }, (_, i) => `- [ ] **BIG-${i}** Task ${i}. ${"More about it. ".repeat(10)}`).join("\n");
+    await writeFile(file, initial.replace("## Later\n", `## Release 3 - Big\n\n${many}\n\n## Later\n`));
+    const overview = await panel.call("backlog_read", {});
+    assert.ok(JSON.stringify(overview).length < 2_000);
+    assert.match(overview.omitted, /^Tasks.*Pass milestone/);
+    assert.deepEqual(overview.milestones.map(({ id, open, tasks }) => [id, open, tasks]),
+        [["Release 1", 1, undefined], ["Release 2", 1, undefined], ["Release 3", 400, undefined], ["", 1, undefined]]);
+    const release = await panel.call("backlog_read", { milestone: "Release 3" });
+    assert.match(release.omitted, /^Notes.*Pass id/);
+    assert.deepEqual(release.milestones[0].tasks[399], { id: "BIG-399", title: "Task 399", checkbox: " " });
+    const one = await panel.call("backlog_read", { id: "BIG-7" });
+    assert.deepEqual(one.milestones.map(({ id, open, tasks }) => [id, open, tasks.map((item) => item.id)]), [["Release 3", 400, ["BIG-7"]]]);
+    assert.match(one.milestones[0].tasks[0].fields.notes[0], /^More about it\./);
+});
+
 test("the shipped backlog UI opens full-page with Live and the real Markdown adapter", async (t) => {
     const { open, project } = await setup(t, { shipped: true });
     const note = "Keep the retry evidence.";
@@ -767,24 +858,21 @@ test("the shipped backlog UI opens full-page with Live and the real Markdown ada
 
     const endpoint = new URL("__polr/markdown", ui);
     const snapshot = await json(fetch(endpoint, { headers: markdownHeaders }), 200);
-    const [read, edit] = panel.canvas.actions;
-    const backlog = await read.handler(panel.context);
+    const backlog = await panel.call("backlog_read", { file: "backlog.md" });
     assert.equal(backlog.file, "backlog.md");
-    assert.equal(backlog.revision, snapshot.revision);
+    assert.equal(backlog.revision, snapshot.revision.slice(0, 12));
     assert.equal(snapshot.source, initial);
     const [task] = backlog.milestones[0].tasks;
     assert.deepEqual(task.fields.notes, [note]);
     assert.equal(Object.hasOwn(task, "note"), false);
-    const input = {
-        ...panel.context,
-        input: { file: backlog.file, revision: backlog.revision, edit: { kind: "update", id: update.taskId, title: "Verify revision checks" } },
-    };
-    const renamed = await edit.handler(input);
-    await assert.rejects(edit.handler(input), { code: "backlog_stale" });
+    const rename = { op: "update", id: update.taskId, title: "Verify revision checks", revision: backlog.revision };
+    await panel.call("backlog_task", rename);
+    assert.match((await panel.call("backlog_task", rename)).textResultForLlm, /The file changed.* Call backlog_read/);
+    const { revision } = await json(fetch(endpoint, { headers: markdownHeaders }), 200);
     const complete = () => fetch(endpoint, {
         method: "PATCH",
         headers: { ...markdownHeaders, Origin: ui.origin, "Content-Type": "application/json" },
-        body: JSON.stringify({ revision: renamed.revision, edit: { kind: "update", id: update.taskId, completed: true } }),
+        body: JSON.stringify({ revision, edit: { kind: "task", op: "done", id: update.taskId } }),
     });
     const source = initial.replace("[ ] **DEPLOY031:** Verify retries", "[x] **DEPLOY031:** Verify revision checks");
     assert.equal((await json(complete(), 200)).source, source);
