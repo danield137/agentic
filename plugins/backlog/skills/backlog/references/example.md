@@ -5,6 +5,7 @@ Simple planning for adding reminders, offline sync, and sharing to a todo app. S
 ## Mandatory instructions
 
 - Follow the Quality gate below.
+- Put 🚧 right after the checkbox of the task you're working on, in your own copy of this file, and save it without committing it. Skip tasks that another local copy marks. Remove the mark when you finish or stop.
 - The offline sync prototype is reference material, not the implementation baseline; build sync from the main branch.
 - Existing tasks must keep loading after every release; change the stored task format only together with a migration.
 - Complete dependent tasks in listed order; later work waits for the evidence produced by earlier tasks.
@@ -29,7 +30,7 @@ If a required step cannot run, keep the item open and record the blocker or appr
 
 * (current) [ ] **M1:** Remind people about tasks that are due
   * [ ] **REMINDERS001:** Store an optional due date and reminder time on each task
-  * [ ] **REMINDERS002:** Deliver each reminder at its scheduled time
+  * [ ] 🚧 **REMINDERS002:** Deliver each reminder at its scheduled time
     * Note: Use the same device and conditions for both delivery-delay benchmarks.
   * [ ] **TASK_LIST004:** Sort the task list by due date
   * [ ] **REMINDERS003:** Keep reminders on time across time zone and daylight saving changes

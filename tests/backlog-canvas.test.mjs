@@ -863,6 +863,59 @@ test("a backlog with a legend opens, takes Live reports, and is shortened step b
     assert.ok(Buffer.byteLength(answer) <= 20_480, "Copilot moves an answer over 20,480 bytes to a file.");
 });
 
+test("tasks marked in another local copy show in Live and backlog_read without changing this file", async (t) => {
+    const { root, open, project } = await setup(t, { shipped: true });
+    const file = join(project, "backlog.md");
+    await writeFile(file, mountedBacklog);
+    const git = (...args) => {
+        const settings = ["user.name=Test", "user.email=test@example.com", "commit.gpgsign=false", "core.autocrlf=false"];
+        const { status: exit, stderr } = spawnSync("git", [...settings.flatMap((setting) => ["-c", setting]), ...args], { cwd: project });
+        assert.equal(exit, 0, String(stderr));
+    };
+    git("init", "-q", "-b", "main");
+    git("add", ".");
+    git("commit", "-q", "-m", "Start");
+    git("worktree", "add", "-q", "-b", "retry", join(root, "copy"));
+
+    const panel = await open("reader", project, "backlog.md");
+    assert.match(panel.page, /data-live-marked/);
+    assert.deepEqual((await panel.snapshot()).marked, []);
+    assert.equal(Object.hasOwn(await panel.call("backlog_read", {}), "inProgressElsewhere"), false);
+
+    // An agent there marks this file's task, and one that only its copy has.
+    const added = "  * [ ] 🚧 **DEPLOY032:** Log each retry\n  * [ ] **DEPLOY033:** Later\n";
+    await writeFile(join(root, "copy", "backlog.md"), mountedBacklog.replace("[ ] **DEPLOY031", "[ ] 🚧 **DEPLOY031") + added);
+    const { marked, active } = await panel.snapshot();
+    assert.deepEqual(marked.map(({ id, title, copy, savedAt }) => [id, title, copy, Number.isFinite(savedAt)]),
+        [["DEPLOY031", "Verify retries", "retry", true], ["DEPLOY032", "Log each retry", "retry", true]]);
+    assert.deepEqual(active, []);
+    const { inProgressElsewhere, revision } = await panel.call("backlog_read", {});
+    assert.deepEqual(inProgressElsewhere,
+        [{ copy: "retry", id: "DEPLOY031", title: "Verify retries" }, { copy: "retry", id: "DEPLOY032", title: "Log each retry" }]);
+    assert.equal(await readFile(file, "utf8"), mountedBacklog);
+
+    // A task that this file has as done isn't in progress anymore, whatever the copy says.
+    await panel.call("backlog_task", { op: "done", id: "DEPLOY031", revision });
+    assert.deepEqual((await panel.snapshot()).marked.map(({ id }) => id), ["DEPLOY032"]);
+    assert.deepEqual((await panel.call("backlog_read", {})).inProgressElsewhere.map(({ id }) => id), ["DEPLOY032"]);
+});
+
+test("a marked task keeps its Live reports, even when the adapter can't open the file", async (t) => {
+    const { open, project } = await setup(t, { shipped: true });
+    const file = join(project, "backlog.md");
+    const marked = mountedBacklog.replace("[ ] **DEPLOY031", "[ ] 🚧 **DEPLOY031");
+    await writeFile(file, marked);
+    const panel = await open("worker", project, "backlog.md");
+    assert.equal((await panel.report(update)).state, "active");
+    const live = async () => {
+        const { active, marked: tasks } = await panel.snapshot();
+        return { reports: active.map(({ taskId }) => taskId), marked: tasks.map(({ id }) => id) };
+    };
+    assert.deepEqual(await live(), { reports: ["DEPLOY031"], marked: ["DEPLOY031"] });
+    await writeFile(file, `${marked}  * [ ] **DEPLOY032:** One\n  * [ ] **DEPLOY032:** Its ID again\n`);
+    assert.deepEqual(await live(), { reports: ["DEPLOY031"], marked: [] });
+});
+
 test("the shipped backlog UI opens full-page with Live and the real Markdown adapter", async (t) => {
     const { open, project } = await setup(t, { shipped: true });
     const note = "Keep the retry evidence.";

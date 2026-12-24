@@ -59,10 +59,13 @@ function describeMilestone({ id, title, phase, checkbox, tasks, shown }, describ
 }
 
 // Drops the tasks' notes, dependencies, and links, and then the tasks, until the answer is short enough.
-function readResult({ revision, hasLegend, warnings, areas, milestones }, { milestone, id }) {
+function readResult({ revision, hasLegend, warnings, areas, milestones, inProgressElsewhere }, { milestone, id }) {
     const selected = selectMilestones(milestones, { milestone, id });
     const describe = (describeTask, omitted) => ({
         revision: shorten(revision), hasLegend, warnings, areas, omitted,
+        ...(inProgressElsewhere.length && {
+            inProgressElsewhere: inProgressElsewhere.map(({ copy, task }) => ({ copy, id: task.id, title: task.title })),
+        }),
         milestones: selected.map((item) => describeMilestone(item, describeTask)),
     });
     const fits = (result) => Buffer.byteLength(JSON.stringify(result)) <= maxResultBytes;
@@ -86,7 +89,8 @@ export function makeBacklogTools(openBacklog) {
         tool("backlog_read",
             "Read a Markdown backlog's milestones and tasks, and the revision that edits need. Pass milestone or id to read only that part. "
             + "The answer for a long backlog is shortened, and omitted says what was left out. "
-            + "warnings lists lines that have a checkbox but can't be shown, such as a task without a valid ID: fix them in the file.",
+            + "warnings lists lines that have a checkbox but can't be shown, such as a task without a valid ID: fix them in the file. "
+            + "Someone is already working on tasks with inProgress, and on those in inProgressElsewhere, which other local copies of the repository mark: pick another.",
             {
                 milestone: string("A milestone's ID, or its title if it has no ID. Lists that milestone's tasks."),
                 id: string("A task's ID. Returns that task in full, with its notes."),

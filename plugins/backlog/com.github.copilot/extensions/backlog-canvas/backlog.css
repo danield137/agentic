@@ -25,6 +25,7 @@ h2 { font-size: 1.06rem; line-height: 1.35; }
 main > p { margin: 12px 0; }
 code, pre { font-family: var(--font-mono, ui-monospace, monospace); font-size: .88em; }
 code { background: var(--subtle); border-radius: 4px; padding: 1px 4px; }
+.live-tags { color: color-mix(in srgb, #f76707 60%, var(--text)); }
 a { color: inherit; text-underline-offset: .2em; }
 :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .page-header { padding-bottom: 12px; border-bottom: 1px solid var(--border); }

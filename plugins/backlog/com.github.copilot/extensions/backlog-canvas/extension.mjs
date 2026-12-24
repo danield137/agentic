@@ -4,7 +4,7 @@ import { createServer } from "node:http";
 import { isAbsolute } from "node:path";
 import { CanvasError, createCanvas, joinSession } from "@microsoft/copilot-sdk/extension";
 import { makeBacklogTools } from "./backlog-tools.mjs";
-import { hasLegend, loadBacklogUi, mountBacklogUi, readLegendMilestones } from "./backlog-ui.mjs";
+import { hasLegend, loadBacklogUi, mountBacklogUi, readLegendMilestones, readMarkedWork } from "./backlog-ui.mjs";
 import { backlogTasks, findBacklog, parseBacklog, readAdr } from "./backlog.mjs";
 import { liveArtifact, liveSnapshot, makeLiveTool, requestLiveControl } from "./live.mjs";
 import { LiveError, liveScope } from "./live-store.mjs";
@@ -391,11 +391,12 @@ async function serveLive(req, res, target, origin, context, mount) {
             input = await jsonBody(req, "Live control");
         }
         const backlog = await resolveLiveSelection(context, mount);
-        backlog.legendMilestones = loadLegendMilestones(backlog, context.view.mount);
+        const reader = readOnce(context.view.mount);
+        backlog.legendMilestones = loadLegendMilestones(backlog, reader);
         const scope = mount.scope;
         const sessionId = context.sessionId;
         let response;
-        if (req.method === "GET" && !path) response = liveSnapshot(backlog, scope, sessionId);
+        if (req.method === "GET" && !path) response = { ...liveSnapshot(backlog, scope, sessionId), marked: loadMarkedWork(reader) };
         else if (req.method === "POST" && !path) response = requestLiveControl(backlog, scope, sessionId, input);
         else if (req.method === "GET") {
             const artifact = path.match(/^\/([0-9a-f]{64})\/(diff|completion)$/);
@@ -539,11 +540,28 @@ function loadLegendMilestones(backlog, mount) {
     }
 }
 
+// The legend's milestones and the marks come from the same snapshot, which takes a while to read.
+function readOnce(mount) {
+    let snapshot;
+    return mount && { read: () => snapshot ??= mount.read() };
+}
+
+// A file that the adapter can't open, such as one with a duplicate ID, can still have reports. Those are shown without the marks.
+function loadMarkedWork(mount) {
+    if (!mount) return [];
+    try {
+        return readMarkedWork(mount);
+    } catch (error) {
+        if (!(error instanceof backlogUi.MarkdownBacklogError)) throw error;
+        return [];
+    }
+}
+
 async function openBacklog(sessionId, file) {
     if (!backlogUi) throw new LiveError(503, "The backlog editor isn't available in this install. Edit the Markdown file directly.");
     const backlog = await findCanvasBacklog(await localDirectory(sessionId), file);
     if (!backlog) throw new LiveError(404, "No Markdown backlog was found. Pass its path in file.");
-    return Object.assign(backlogUi.createMarkdownBacklog(backlog.path, { root: backlog.root }), { name: backlog.name });
+    return Object.assign(backlogUi.createMarkdownBacklog(backlog.path, { root: backlog.root, readOtherCopies: true }), { name: backlog.name });
 }
 
 session = await joinSession({

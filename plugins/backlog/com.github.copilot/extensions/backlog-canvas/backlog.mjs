@@ -91,7 +91,8 @@ export async function readAdr(directory, backlogName, destination) {
 
 const milestoneLine = /^[-*+] +\((current|next|future|done)\) +\[([ xX-])\] +\*\*(M\d+):\*\* +(.+)$/;
 const taskId = "[A-Z]+(?:_[A-Z]+)*[0-9]{3}";
-const taskLine = new RegExp(String.raw`^ {2}[-*+] +\[([ xX-])\] +\*\*(${taskId}):\*\* +(.+)$`);
+// A 🚧 after the checkbox marks work in progress.
+const taskLine = new RegExp(String.raw`^ {2}[-*+] +\[([ xX-])\] +(?:🚧 +)?\*\*(${taskId}):\*\* +(.+)$`);
 const taskRef = new RegExp("^`(" + taskId + ")`$");
 const taskField = /^ {4}[-*+] +(Note|Depends on|ADR): +(.+)$/;
 const adrLink = /^\[([^\]]+)\]\(([^)]+)\)$/;

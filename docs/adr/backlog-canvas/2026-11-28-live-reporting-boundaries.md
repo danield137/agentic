@@ -138,3 +138,8 @@ Update, 2026-12-22: for a backlog whose front matter has a legend, Live takes
 its milestones and tasks from the bundled adapter, so only those files need the
 bundle. See
 [Let agents edit backlogs through tools](2026-12-22-edit-backlogs-with-agent-tools.md).
+
+Update, 2026-12-23: Live also lists tasks marked 🚧 in the repository's local
+copies. Those marks are part of the Markdown file; reports keep the scope and
+sharing described here. See
+[Show work in progress from every local copy](2026-12-23-show-work-from-every-local-copy.md).
