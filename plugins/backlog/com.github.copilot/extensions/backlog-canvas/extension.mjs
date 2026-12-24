@@ -10,6 +10,7 @@ import { liveArtifact, liveSnapshot, makeLiveTool, requestLiveControl } from "./
 import { LiveError, liveScope } from "./live-store.mjs";
 import { makeProgressTool, readProgress } from "./progress.mjs";
 import { canvasVersion, renderAdrPage, renderLivePanel, renderPage } from "./render.mjs";
+import { readSettings, saveSettings } from "./settings.mjs";
 
 async function loadBundledUi() {
     try {
@@ -311,6 +312,21 @@ async function findCanvasBacklog(directory, selection) {
     }
 }
 
+function readSettingsOrDefault() {
+    try {
+        return readSettings();
+    } catch (error) {
+        process.stderr.write(`Saved settings unavailable: ${error.code ?? error.message}\n`);
+        return {};
+    }
+}
+
+async function updateSettings(req, origin) {
+    requireSameOriginJson(req, origin, "Settings");
+    saveSettings(await jsonBody(req, "Settings"));
+    return {};
+}
+
 async function hostDescription(context, view) {
     const root = await mountedWorkspace(context, view);
     let autoDetected = null;
@@ -325,6 +341,7 @@ async function hostDescription(context, view) {
         changeFile: { url: "./file", current: view.mount.name, explicit: Boolean(view.selection), autoDetected },
         tabs: [{ id: "live", name: "Live", url: "./live-panel" }],
         stylesheet: "./copilot-theme.css",
+        settings: { url: "./settings", saved: readSettingsOrDefault() },
     };
 }
 
@@ -357,17 +374,18 @@ async function serveHostRequest(req, res, target, origin, context, view, page) {
         (fetchSite !== undefined && fetchSite !== "same-origin")) {
         return sendJson(res, 403, { error: "Only the local canvas can access this backlog." });
     }
-    const switching = page === "file";
-    const method = switching ? "POST" : "GET";
+    const method = page === "host.json" ? "GET" : "POST";
     if (req.method !== method) {
         res.setHeader("Allow", method);
         return sendJson(res, 405, { error: `Use ${method} for this endpoint.` });
     }
     if (target.search) return sendJson(res, 400, { error: "This endpoint does not accept query parameters." });
     try {
-        const result = switching ? await switchFile(req, origin, context, view) : await hostDescription(context, view);
-        if (!switching) assertCurrentMount(context, view);
-        return sendJson(res, 200, result);
+        if (page === "file") return sendJson(res, 200, await switchFile(req, origin, context, view));
+        if (page === "settings") return sendJson(res, 200, await updateSettings(req, origin));
+        const description = await hostDescription(context, view);
+        assertCurrentMount(context, view);
+        return sendJson(res, 200, description);
     } catch (error) {
         if (error instanceof LiveError) {
             if (error.status === 413) res.setHeader("Connection", "close");
@@ -427,12 +445,12 @@ async function serveRequest(req, res, authority, context) {
         if (page === "live-panel" || page === "progress") {
             return serveMountPage(req, res, target, origin, context, view, page);
         }
-        if (page === "host.json" || page === "file") {
+        if (page === "host.json" || page === "file" || page === "settings") {
             return serveHostRequest(req, res, target, origin, context, view, page);
         }
         return serveBacklogUi(req, res, target, mount);
     }
-    if (target.pathname.startsWith(`${route}/`) && /^[^/]+\/(?:host\.json|file)$/.test(target.pathname.slice(route.length + 1))) {
+    if (target.pathname.startsWith(`${route}/`) && /^[^/]+\/(?:host\.json|file|settings)$/.test(target.pathname.slice(route.length + 1))) {
         return sendJson(res, 404, { error: "This backlog mount is no longer available." });
     }
     const live = view?.live;

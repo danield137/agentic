@@ -11,13 +11,15 @@ The original Markdown needs no import or migration.
 
 From a local project session, ask Copilot to **open Backlog for
 `docs/backlog.md`**. Omit the path to use the project's default backlog. Use
-the filename menu to **Change file** or **View Markdown**. Open linked local
-ADRs and dependencies from their tasks. In `ADR:` link destinations,
-percent-encode parentheses and angle brackets (e.g. `docs/adr/a%28b%29.md`).
+the filename menu to **Change file** or **View Markdown**. In `ADR:` link
+destinations, percent-encode parentheses and angle brackets (e.g.
+`docs/adr/a%28b%29.md`).
 
 **Board** and **List** show the first words of long titles and notes. Click a
-task on Board, or its note in List, to open the whole task. Turn on **Show
-completed** or **Show archived** to see finished work.
+task on Board, or its note in List, to open the whole task. From there you can
+open the tasks that it depends on, and the project's Markdown files that it
+links to, such as ADRs. Turn on **Show completed** or **Show archived** to see
+finished work. The canvas remembers that choice for all your backlogs.
 
 Open **Live** to see [work in progress](#see-what-agents-are-working-on) and
 explicitly reported work on that file. A report shows its
@@ -27,6 +29,19 @@ Live shows session progress when reported and keeps accepted handoffs in
 **Completed**. Handoffs do not edit the Markdown.
 See the [Live agent calls](../../../../../docs/backlog-canvas-live.md) for task reporting
 and completion evidence.
+
+## Find your way in a long backlog
+
+**Board** and **List** start with the work at hand. Milestones under Current and
+Next are open, and the others say how many tasks they have. In a backlog with a
+[legend](#open-a-backlog-in-another-format), the tasks under a heading inside a
+milestone form a group that you can open. Board shows the tasks in progress first,
+and then the first 10 others, with a button for the rest.
+
+To find a task in any milestone, type words from its ID, title, or note. Or choose a
+kind: the tasks in progress 🚧, the ones that need a person 🧑, or a tag at the start
+of titles, such as `[Testing]`. For finished tasks, turn on **Show completed** or
+**Show archived** as well.
 
 ## See what agents are working on
 
@@ -130,8 +145,8 @@ Install the plugin as described in the
 If you installed this canvas earlier as a user-scope repo folder, remove that
 copy's files from `$COPILOT_HOME/extensions/backlog-canvas` (`~/.copilot` by
 default) when you install the plugin. Both register the same canvas and tools.
-Keep the `artifacts/` subfolder: Live stores its reports there, and the
-plugin keeps using it.
+Keep the `artifacts/` subfolder: it has Live's reports and your settings, and
+the plugin keeps using it.
 
 The canvas needs no separate service, checkout, database, or credentials.
 If the backlog UI cannot open a file, the canvas offers read-only **Backlog
@@ -143,7 +158,8 @@ it is not shown in full-page canvas mode.
 
 The canvas icon, `icon.png`, is `icon.svg` rendered at 128 × 128 pixels on a
 transparent background. Render it again after changing the SVG; the runtime
-accepts only a PNG inside this folder.
+accepts only a PNG inside this folder. It shows `list-tree` from Lucide, the icon
+of the List tab.
 
 ## License
 

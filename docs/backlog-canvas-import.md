@@ -3,7 +3,7 @@
 The [packaging decision](adr/backlog-canvas/2026-11-28-package-polr-markdown-canvas.md)
 ships the backlog UI and its Node adapter in
 [`backlog-ui/`](../plugins/backlog/com.github.copilot/extensions/backlog-canvas/backlog-ui/). Build
-`20261224_0025` comes from Polr `main` at `2f87293`, with `SOURCE_DATE_EPOCH` set to
+`20261224_0821` comes from Polr `main` at `31db84a`, with `SOURCE_DATE_EPOCH` set to
 that commit's time. A plugin install uses these files directly; no checkout,
 dependency install, or backend is needed at runtime.
 
@@ -29,14 +29,15 @@ files, source history, import data, databases, logs, and user or session state.
 The provider opens the selected mount directly at `<mount>/`, or
 `<mount>/?view=live` for a Live link. Ship a matching UI and adapter together;
 the provider does not negotiate older builds. The provider passes the
-authorized workspace root to the adapter for linked ADR reads.
+authorized workspace root to the adapter for reads of linked files.
 
 | Route under the current backlog UI mount | Contract |
 | --- | --- |
-| `GET ./host.json` | Describes the Backlog Canvas label, `changeFile` URL and selection metadata, Live tab, and stylesheet. |
+| `GET ./host.json` | Describes the Backlog Canvas label, `changeFile` URL and selection metadata, Live tab, stylesheet, and `settings` URL with the settings saved so far. |
 | `POST ./file` | Select `{"file":"docs/backlog.md"}`, or `{"file":""}` for auto-detection. Returns `{"url":"<new mount>/"}` and revokes the old mount only on success. |
+| `POST ./settings` | Saves the UI's settings, such as `{"completed":true,"archived":false}`, for all of the user's backlogs, and keeps the ones that it doesn't get. Returns `{}`. |
 | `GET` / `PATCH ./__polr/markdown` | Adapter reads and revision-checked edits of the selected backlog. |
-| `GET ./__polr/markdown/adr?destination=<encoded-link>` | Adapter returns `label`, workspace-relative `name`, and raw `source` for a linked ADR. |
+| `GET ./__polr/markdown/linked?destination=<encoded-link>` | Adapter returns the workspace-relative `name` and raw `source` of a Markdown file that a task links to. |
 | `GET ./live-panel` | Active and completed reports, and session progress when posted. |
 | `GET ./copilot-theme.css` | Canvas colors supplied by Agentic, separate from the bundled UI. |
 

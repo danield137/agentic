@@ -1,8 +1,8 @@
 Backlog UI – third-party notices
-Build: 20261201_0719
+Build: 20261224_0821
 
 Third-party code and styles are bundled/compiled; no upstream dependency source patches were applied.
-Scope: 126 code/asset-bearing installed package instances and 9 supplemental attributions.
+Scope: 146 code/asset-bearing installed package instances and 9 supplemental attributions.
 
 Package mappings: each block lists the packages it covers and the source of the text.
 
@@ -174,9 +174,9 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ------------------------------------------------------------------------------
-Packages: bail@2.0.2, character-entities@2.0.2, mdast-util-to-string@4.0.0, unist-util-position@5.0.0, unist-util-visit@5.0.0
+Packages: bail@2.0.2, ccount@2.0.1, character-entities@2.0.2, mdast-util-to-string@4.0.0, unist-util-position@5.0.0, unist-util-visit@5.0.0
 License IDs: MIT
-Sources: node_modules/bail/license; node_modules/character-entities/license; node_modules/mdast-util-to-string/license; node_modules/unist-util-position/license; node_modules/unist-util-visit/license
+Sources: node_modules/bail/license; node_modules/ccount/license; node_modules/character-entities/license; node_modules/mdast-util-to-string/license; node_modules/unist-util-position/license; node_modules/unist-util-visit/license
 Text SHA-256: 63cb98b3f6abfb3c3592c16f88253c1bdc834087bf52671e8ce5609e4eb693cf
 
 (The MIT License)
@@ -444,9 +444,9 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ------------------------------------------------------------------------------
-Packages: comma-separated-tokens@2.0.3, hast-util-whitespace@3.0.0, mdast-util-to-hast@13.2.1, space-separated-tokens@2.0.2, unist-util-stringify-position@4.0.0, unist-util-visit-parents@6.0.2
+Packages: comma-separated-tokens@2.0.3, hast-util-whitespace@3.0.0, mdast-util-to-hast@13.2.1, space-separated-tokens@2.0.2, unist-util-stringify-position@4.0.0
 License IDs: MIT
-Sources: node_modules/comma-separated-tokens/license; node_modules/hast-util-whitespace/license; node_modules/mdast-util-to-hast/license; node_modules/space-separated-tokens/license; node_modules/unist-util-stringify-position/license; node_modules/unist-util-visit-parents/license
+Sources: node_modules/comma-separated-tokens/license; node_modules/hast-util-whitespace/license; node_modules/mdast-util-to-hast/license; node_modules/space-separated-tokens/license; node_modules/unist-util-stringify-position/license
 Text SHA-256: ca4662cb5d1b738fbe5350c0d5485ba11773b4b7208974082ae6e129a52d631d
 
 (The MIT License)
@@ -501,9 +501,9 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ------------------------------------------------------------------------------
-Packages: decode-named-character-reference@1.2.0, hast-util-to-jsx-runtime@2.3.6, mdast-util-from-markdown@2.0.3, micromark-core-commonmark@2.0.3, micromark-factory-destination@2.0.1, micromark-factory-label@2.0.1, micromark-factory-space@2.0.1, micromark-factory-title@2.0.1, micromark-factory-whitespace@2.0.1, micromark-util-character@2.1.1, micromark-util-chunked@2.0.1, micromark-util-classify-character@2.0.1, micromark-util-combine-extensions@2.0.1, micromark-util-decode-numeric-character-reference@2.0.2, micromark-util-decode-string@2.0.1, micromark-util-html-tag-name@2.0.1, micromark-util-normalize-identifier@2.0.1, micromark-util-resolve-all@2.0.1, micromark-util-sanitize-uri@2.0.1, micromark-util-subtokenize@2.1.0, micromark@4.0.2, remark-rehype@11.1.2, vfile-message@4.0.3
+Packages: decode-named-character-reference@1.2.0, hast-util-to-jsx-runtime@2.3.6, markdown-table@3.1.0, mdast-util-find-and-replace@3.0.5, mdast-util-from-markdown@2.0.3, mdast-util-gfm-autolink-literal@2.1.2, mdast-util-gfm-footnote@2.1.0, mdast-util-gfm-strikethrough@2.0.1, mdast-util-gfm-table@2.0.1, mdast-util-gfm-task-list-item@2.0.1, mdast-util-gfm@3.1.0, mdast-util-to-markdown@2.1.2, micromark-core-commonmark@2.0.3, micromark-extension-gfm-table@2.1.2, micromark-factory-destination@2.0.1, micromark-factory-label@2.0.1, micromark-factory-space@2.0.1, micromark-factory-title@2.0.1, micromark-factory-whitespace@2.0.1, micromark-util-character@2.1.1, micromark-util-chunked@2.0.1, micromark-util-classify-character@2.0.1, micromark-util-combine-extensions@2.0.1, micromark-util-decode-numeric-character-reference@2.0.2, micromark-util-decode-string@2.0.1, micromark-util-html-tag-name@2.0.1, micromark-util-normalize-identifier@2.0.1, micromark-util-resolve-all@2.0.1, micromark-util-sanitize-uri@2.0.1, micromark-util-subtokenize@2.1.0, micromark@4.0.2, remark-gfm@4.0.1, remark-rehype@11.1.2, unist-util-visit-parents@6.1.0, vfile-message@4.0.3
 License IDs: MIT
-Sources: node_modules/decode-named-character-reference/license; node_modules/hast-util-to-jsx-runtime/license; node_modules/mdast-util-from-markdown/license; node_modules/micromark-core-commonmark/license; node_modules/micromark-factory-destination/license; node_modules/micromark-factory-label/license; node_modules/micromark-factory-space/license; node_modules/micromark-factory-title/license; node_modules/micromark-factory-whitespace/license; node_modules/micromark-util-character/license; node_modules/micromark-util-chunked/license; node_modules/micromark-util-classify-character/license; node_modules/micromark-util-combine-extensions/license; node_modules/micromark-util-decode-numeric-character-reference/license; node_modules/micromark-util-decode-string/license; node_modules/micromark-util-html-tag-name/license; node_modules/micromark-util-normalize-identifier/license; node_modules/micromark-util-resolve-all/license; node_modules/micromark-util-sanitize-uri/license; node_modules/micromark-util-subtokenize/license; node_modules/micromark/license; node_modules/remark-rehype/license; node_modules/vfile-message/license
+Sources: node_modules/decode-named-character-reference/license; node_modules/hast-util-to-jsx-runtime/license; node_modules/markdown-table/license; node_modules/mdast-util-find-and-replace/license; node_modules/mdast-util-from-markdown/license; node_modules/mdast-util-gfm-autolink-literal/license; node_modules/mdast-util-gfm-footnote/license; node_modules/mdast-util-gfm-strikethrough/license; node_modules/mdast-util-gfm-table/license; node_modules/mdast-util-gfm-task-list-item/license; node_modules/mdast-util-gfm/license; node_modules/mdast-util-to-markdown/license; node_modules/micromark-core-commonmark/license; node_modules/micromark-extension-gfm-table/license; node_modules/micromark-factory-destination/license; node_modules/micromark-factory-label/license; node_modules/micromark-factory-space/license; node_modules/micromark-factory-title/license; node_modules/micromark-factory-whitespace/license; node_modules/micromark-util-character/license; node_modules/micromark-util-chunked/license; node_modules/micromark-util-classify-character/license; node_modules/micromark-util-combine-extensions/license; node_modules/micromark-util-decode-numeric-character-reference/license; node_modules/micromark-util-decode-string/license; node_modules/micromark-util-html-tag-name/license; node_modules/micromark-util-normalize-identifier/license; node_modules/micromark-util-resolve-all/license; node_modules/micromark-util-sanitize-uri/license; node_modules/micromark-util-subtokenize/license; node_modules/micromark/license; node_modules/remark-gfm/license; node_modules/remark-rehype/license; node_modules/unist-util-visit-parents/license; node_modules/vfile-message/license
 Text SHA-256: dd1081884a92952802f4803110a6bb543acea9a814c786d58605b4c1219b5ebb
 
 (The MIT License)
@@ -587,9 +587,9 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ------------------------------------------------------------------------------
-Packages: estree-util-is-identifier-name@3.0.0
+Packages: estree-util-is-identifier-name@3.0.0, micromark-extension-gfm-autolink-literal@2.1.0, micromark-extension-gfm-strikethrough@2.1.0, micromark-extension-gfm-task-list-item@2.1.0, micromark-extension-gfm@3.0.0
 License IDs: MIT
-Sources: node_modules/estree-util-is-identifier-name/license
+Sources: node_modules/estree-util-is-identifier-name/license; node_modules/micromark-extension-gfm-autolink-literal/license; node_modules/micromark-extension-gfm-strikethrough/license; node_modules/micromark-extension-gfm-task-list-item/license; node_modules/micromark-extension-gfm/license
 Text SHA-256: 536804b3adbff17dbbb9ed0d2bf9655b78f07640278581e37e3d7475282d5e61
 
 (The MIT License)
@@ -746,9 +746,9 @@ The above copyright notice and this permission notice shall be included in all c
 THE SOFTWARE IS PROVIDED 'AS IS', WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-Packages: is-plain-obj@4.1.0
+Packages: escape-string-regexp@5.0.0, is-plain-obj@4.1.0
 License IDs: MIT
-Sources: node_modules/is-plain-obj/license
+Sources: node_modules/mdast-util-find-and-replace/node_modules/escape-string-regexp/license; node_modules/is-plain-obj/license
 Text SHA-256: 5c932d88256b4ab958f64a856fa48e8bd1f55bc1d96b8149c65689e0c61789d3
 
 MIT License
@@ -782,6 +782,65 @@ ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
 WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
 ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
 OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+
+------------------------------------------------------------------------------
+Packages: mdast-util-phrasing@4.1.0
+License IDs: MIT
+Sources: node_modules/mdast-util-phrasing/license
+Text SHA-256: b6d1a4e1831b177acc96f22a817d4f0f4c18419355badc3125754445fc69e3a7
+
+(The MIT License)
+
+Copyright (c) 2017 Titus Wormer <tituswormer@gmail.com>
+Copyright (c) 2017 Victor Felder <victor@draft.li>
+
+Permission is hereby granted, free of charge, to any person obtaining
+a copy of this software and associated documentation files (the
+'Software'), to deal in the Software without restriction, including
+without limitation the rights to use, copy, modify, merge, publish,
+distribute, sublicense, and/or sell copies of the Software, and to
+permit persons to whom the Software is furnished to do so, subject to
+the following conditions:
+
+The above copyright notice and this permission notice shall be
+included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED 'AS IS', WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.
+IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
+CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT,
+TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
+SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+------------------------------------------------------------------------------
+Packages: micromark-extension-gfm-footnote@2.1.0
+License IDs: MIT
+Sources: node_modules/micromark-extension-gfm-footnote/license
+Text SHA-256: 807a88522a850092aece49486207c17c313c4d5708ac276524840fe1caa0b0fa
+
+(The MIT License)
+
+Copyright (c) 2021 Titus Wormer <tituswormer@gmail.com>
+
+Permission is hereby granted, free of charge, to any person obtaining
+a copy of this software and associated documentation files (the
+'Software'), to deal in the Software without restriction, including
+without limitation the rights to use, copy, modify, merge, publish,
+distribute, sublicense, and/or sell copies of the Software, and to
+permit persons to whom the Software is furnished to do so, subject to
+the following conditions:
+
+The above copyright notice and this permission notice shall be
+included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED 'AS IS', WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.
+IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
+CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT,
+TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
+SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
 Packages: modern-normalize / normalize.css (Preflight lineage)
@@ -1248,9 +1307,9 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ------------------------------------------------------------------------------
-Packages: trim-lines@3.0.1
+Packages: longest-streak@3.1.0, trim-lines@3.0.1
 License IDs: MIT
-Sources: node_modules/trim-lines/license
+Sources: node_modules/longest-streak/license; node_modules/trim-lines/license
 Text SHA-256: 9f084fac69d8cf1e6ce983ba5a3499c7695ed74a26ec625c38f0fd19fddd5e10
 
 (The MIT License)
