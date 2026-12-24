@@ -75,10 +75,10 @@ export function mountBacklogUi(ui, basePath, file, isCurrent) {
             assertSelected();
             return backlog.edit(revision, intent);
         },
-        readAdr(destination) {
+        readLinked(destination) {
             assertSelected();
-            const adr = backlog.readAdr(destination);
-            return { ...adr, name: portableFileName(adr.name) };
+            const file = backlog.readLinked(destination);
+            return { ...file, name: portableFileName(file.name) };
         },
     };
     return Object.assign(mount, guarded, {

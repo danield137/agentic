@@ -69,9 +69,10 @@ function readResult({ revision, hasLegend, warnings, areas, milestones, inProgre
         milestones: selected.map((item) => describeMilestone(item, describeTask)),
     });
     const fits = (result) => Buffer.byteLength(JSON.stringify(result)) <= maxResultBytes;
-    const full = describe((task) => task);
+    // Only the page needs the headings that tasks are under.
+    const full = describe(({ group, ...task }) => task);
     if (id !== undefined || fits(full)) return full;
-    const titles = describe(({ fields, ...task }) => task, "Notes, dependencies, and ADR links, to keep this short. Pass id to read one task in full.");
+    const titles = describe(({ fields, group, ...task }) => task, "Notes, dependencies, and ADR links, to keep this short. Pass id to read one task in full.");
     if (milestone !== undefined || fits(titles)) return titles;
     return describe(null, "Tasks, to keep this short. Pass milestone to list its tasks, or id to read one task in full.");
 }

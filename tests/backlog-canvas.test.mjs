@@ -606,6 +606,35 @@ test("the full-page filename menu validates selection before rotating the mount"
     await status(fetch(again, { redirect: "manual" }), 404);
 });
 
+test("the canvas keeps what the page shows, for every backlog and session of this user", async (t) => {
+    const { open, project } = await setup(t, { shipped: true });
+    await writeFile(join(project, "other.md"), mountedBacklog);
+    const first = await open("first", project, "backlog.md");
+    const settings = async ({ url }) => (await describeHost(url)).settings;
+    const save = (body, extra) => fetch(new URL("settings", first.url), {
+        method: "POST", headers: { "Content-Type": "application/json", Origin: new URL(first.url).origin, ...markdownHeaders, ...extra }, body: JSON.stringify(body),
+    });
+    assert.deepEqual(await settings(first), { url: "./settings", saved: {} });
+    await json(save({ completed: true, other: 1 }), 200);
+    const second = await open("second", project, "other.md");
+    assert.deepEqual((await settings(second)).saved, { completed: true, other: 1 });
+    // The page sends only what changed, and the others stay.
+    await json(save({ archived: false }), 200);
+    assert.deepEqual((await settings(second)).saved, { completed: true, other: 1, archived: false });
+
+    await status(save({ completed: false }, { Origin: "https://example.net" }), 403);
+    await status(save({ completed: false }, { "X-Polr-Markdown": "0" }), 403);
+    for (const body of [[], "text", { note: "x".repeat(2_000) }]) await status(save(body), 400);
+    assert.deepEqual((await settings(second)).saved, { completed: true, other: 1, archived: false });
+
+    // A damaged file doesn't keep a backlog from opening.
+    const [file] = (await readdir(process.env.COPILOT_HOME, { recursive: true })).filter((name) => name.endsWith("settings.json"));
+    await writeFile(join(process.env.COPILOT_HOME, file), "{");
+    assert.deepEqual((await settings(second)).saved, {});
+    await json(save({ archived: true }), 200);
+    assert.deepEqual((await settings(second)).saved, { archived: true });
+});
+
 test("the file menu can switch away from a deleted backlog", async (t) => {
     const { open, project } = await setup(t, { shipped: true });
     const oldFile = join(project, "backlog.md");
@@ -679,7 +708,7 @@ test("closing the canvas ends an active connection without waiting for its handl
     }
 });
 
-test("the adapter reads only linked ADRs within the workspace root", async (t) => {
+test("the adapter reads only the Markdown files that tasks link to, within the workspace root", async (t) => {
     const { open, project, root } = await setup(t, { shipped: true });
     const docs = join(project, "docs");
     const adr = "# Retry decision\n\nRetain raw **Markdown**.\n";
@@ -691,25 +720,22 @@ test("the adapter reads only linked ADRs within the workspace root", async (t) =
     await symlink(join(root, "outside.md"), join(docs, "adr", "redirected.md"));
     await writeFile(join(docs, "work.md"), mountedBacklog +
         "    * ADR: [Retry decision](adr/retry%20decision.md)\n" +
-        "    * ADR: [Shared root decision](../decision%28root%29.md)\n" +
+        "    * Note: See the [shared decision](../decision%28root%29.md#why).\n" +
         "    * ADR: [Missing decision](adr/missing.md)\n" +
         "    * ADR: [Outside workspace](../../outside.md)\n" +
         "    * ADR: [Redirected](adr/redirected.md)\n");
     const panel = await open("linked-adr", project, "docs/work.md");
     const url = (destination, mount = panel.url) => {
-        const endpoint = new URL("__polr/markdown/adr", mount);
+        const endpoint = new URL("__polr/markdown/linked", mount);
         endpoint.searchParams.set("destination", destination);
         return endpoint;
     };
     const linked = url("adr/retry%20decision.md");
     await json(fetch(linked), 403);
     await json(fetch(linked, { headers: { ...markdownHeaders, Origin: "https://example.net" } }), 403);
-    assert.deepEqual(await json(fetch(linked, { headers: markdownHeaders }), 200), {
-        label: "Retry decision", name: "docs/adr/retry decision.md", source: adr,
-    });
-    assert.deepEqual(await json(fetch(url("../decision%28root%29.md"), { headers: markdownHeaders }), 200), {
-        label: "Shared root decision", name: "decision(root).md", source: "# Shared root decision\n",
-    });
+    assert.deepEqual(await json(fetch(linked, { headers: markdownHeaders }), 200), { name: "docs/adr/retry decision.md", source: adr });
+    assert.deepEqual(await json(fetch(url("../decision%28root%29.md"), { headers: markdownHeaders }), 200),
+        { name: "decision(root).md", source: "# Shared root decision\n" });
     await json(fetch(url("adr/unlinked.md"), { headers: markdownHeaders }), 404);
     await json(fetch(url("adr/missing.md"), { headers: markdownHeaders }), 404);
     await json(fetch(url("../../outside.md"), { headers: markdownHeaders }), 422);
@@ -844,7 +870,7 @@ test("a backlog with a legend opens, takes Live reports, and is shortened step b
     assert.deepEqual((await panel.snapshot()).active.map(({ taskId }) => taskId), ["APP-4"]);
 
     const many = Array.from({ length: 400 }, (_, i) => `- [ ] **BIG-${i}** Task ${i}. ${"More about it. ".repeat(10)}`).join("\n");
-    await writeFile(file, initial.replace("## Later\n", `## Release 3 - Big\n\n${many}\n\n## Later\n`));
+    await writeFile(file, initial.replace("## Later\n", `## Release 3 - Big\n\n### Loading\n\n${many}\n\n## Later\n`));
     const overview = await panel.call("backlog_read", {});
     assert.ok(JSON.stringify(overview).length < 2_000);
     assert.match(overview.omitted, /^Tasks.*Pass milestone/);
@@ -856,6 +882,8 @@ test("a backlog with a legend opens, takes Live reports, and is shortened step b
     const one = await panel.call("backlog_read", { id: "BIG-7" });
     assert.deepEqual(one.milestones.map(({ id, open, tasks }) => [id, open, tasks.map((item) => item.id)]), [["Release 3", 400, ["BIG-7"]]]);
     assert.match(one.milestones[0].tasks[0].fields.notes[0], /^More about it\./);
+    // Only the page needs the headings inside a milestone. Without them, agents' answers stay short.
+    assert.equal(Object.hasOwn(one.milestones[0].tasks[0], "group"), false);
 
     const russian = Array.from({ length: 100 }, (_, i) => `- [ ] **RU-${i}** Задача ${i}. ${"Подробности. ".repeat(6)}`).join("\n");
     await writeFile(file, initial.replace("## Later\n", `## Release 3 - Big\n\n${russian}\n\n## Later\n`));

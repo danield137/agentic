@@ -37,21 +37,26 @@ function directory(path, create) {
     }
     const info = lstatSync(path);
     if (!info.isDirectory() || (process.getuid && (info.uid !== process.getuid() || (info.mode & 0o022)))) {
-        throw new LiveError(409, "Live storage must be a non-redirected directory writable only by this user.");
+        throw new LiveError(409, "The canvas's storage must be a non-redirected directory writable only by this user.");
     }
     return path;
 }
 
-function scopeDirectory(scope, create) {
+// The folder for what the canvas keeps, or a folder inside it. Without create, returns null when there is none yet.
+export function artifactDirectory(names, create) {
     const home = process.env.COPILOT_HOME || join(homedir(), ".copilot");
-    if (!isAbsolute(home)) throw new LiveError(409, "COPILOT_HOME must be absolute to use Live.");
+    if (!isAbsolute(home)) throw new LiveError(409, "COPILOT_HOME must be an absolute path.");
     try {
-        return ["extensions", "backlog-canvas", "artifacts", "live-v1", scope]
+        return ["extensions", "backlog-canvas", "artifacts", ...names]
             .reduce((parent, name) => directory(join(parent, name), create), realpathSync(home));
     } catch (error) {
         if (!create && error.code === "ENOENT") return null;
         throw error;
     }
+}
+
+function scopeDirectory(scope, create) {
+    return artifactDirectory(["live-v1", scope], create);
 }
 
 function readRecord(directory, id) {
@@ -105,16 +110,20 @@ export function listLiveReports(scope) {
     return listIds(directory).map((id) => readRecord(directory, id)).filter(Boolean);
 }
 
-function saveReport(directory, record) {
-    const contents = JSON.stringify(record);
-    if (Buffer.byteLength(contents) > byteLimit) throw new LiveError(422, "The Live report is too large. Shorten its evidence or diff.");
+export function saveFile(directory, name, contents) {
     const temporary = join(directory, `${liveRevision()}.tmp`);
     try {
         writeFileSync(temporary, contents, { flag: "wx", mode: 0o600 });
-        renameSync(temporary, join(directory, `${record.id}.json`));
+        renameSync(temporary, join(directory, name));
     } finally {
         rmSync(temporary, { force: true });
     }
+}
+
+function saveReport(directory, record) {
+    const contents = JSON.stringify(record);
+    if (Buffer.byteLength(contents) > byteLimit) throw new LiveError(422, "The Live report is too large. Shorten its evidence or diff.");
+    saveFile(directory, `${record.id}.json`, contents);
 }
 
 function lockConflict() {

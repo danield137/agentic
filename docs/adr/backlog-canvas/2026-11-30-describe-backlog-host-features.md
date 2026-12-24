@@ -33,10 +33,16 @@ Agentic still controls the canvas features it provides.
 
 The provider opens the selected mount directly and supplies the Backlog
 Canvas label, file switch URL, Live tab URL, and Copilot stylesheet in
-`host.json`. The adapter reads the backlog and linked ADRs under the
-authorized workspace root. File switches still revoke the previous mount
-only after a successful selection. Live's page, tools, reports, and state stay
-in Agentic; its migration is a separate decision.
+`host.json`. The adapter reads the backlog, and the Markdown files that its
+tasks link to, under the authorized workspace root. File switches still revoke
+the previous mount only after a successful selection. Live's page, tools,
+reports, and state stay in Agentic; its migration is a separate decision.
+
+`host.json` also has the UI's settings, such as **Show completed**, and a URL to
+save them. Every canvas has a port of its own, so the browser would forget them.
+The provider keeps them in `artifacts/settings.json`, next to Live's reports.
+There's one file for all of a user's backlogs, because the settings are about how
+someone likes to read a backlog, not about one file.
 
 ### Before and After
 
@@ -60,8 +66,8 @@ flowchart LR
     Provider[Backlog provider] -->|Plain mount and host description| UI[Markdown UI]
     Provider -->|Serves| Theme[Copilot theme]
     UI -->|Loads the supplied stylesheet| Theme
-    UI -->|Host-supplied Live and file controls| Provider
-    UI -->|Read, edit, and linked ADR reads| Adapter[Markdown adapter]
+    UI -->|Host-supplied Live and file controls, settings to keep| Provider
+    UI -->|Read, edit, and linked file reads| Adapter[Markdown adapter]
 ```
 
 ### Consequences
@@ -73,7 +79,7 @@ flowchart LR
 ### Confirmation
 
 Use the shipped bundle in the extension tests. Check a plain open URL,
-the host description and stylesheet, file switching, linked-only ADR reads,
+the host description and stylesheet, file switching, saved settings, reads of only linked files,
 and the unchanged Live and edit actions. Keep the installer size test.
 
 ## Pros and Cons of the Options

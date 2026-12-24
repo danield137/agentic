@@ -63,7 +63,7 @@ path. That path comes from `$COPILOT_HOME`, not from where the code is
 installed, so reports saved before the move stay visible.
 
 The canvas declares `icon: "icon.png"`: a 128 × 128 PNG of a dark rounded tile
-with white square brackets and a green check, with transparent corners. The
+with the icon of the List tab in white, with transparent corners. The
 runtime's messages state its rules: "icon must be a non-empty
 extension-relative PNG path", "icon must stay within the extension directory",
 and "icon must reference a PNG file". In a trial, an SVG icon stopped the
