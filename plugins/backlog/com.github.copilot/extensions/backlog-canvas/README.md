@@ -15,13 +15,48 @@ the filename menu to **Change file** or **View Markdown**. Open linked local
 ADRs and dependencies from their tasks. In `ADR:` link destinations,
 percent-encode parentheses and angle brackets (e.g. `docs/adr/a%28b%29.md`).
 
-Open **Live** to see explicitly reported work on that file. A row shows its
+**Board** and **List** show the first words of long titles and notes. Click a
+task on Board, or its note in List, to open the whole task. Turn on **Show
+completed** or **Show archived** to see finished work.
+
+Open **Live** to see [work in progress](#see-what-agents-are-working-on) and
+explicitly reported work on that file. A report shows its
 latest step, timestamp, and up to five updates. **Pause work** or **Resume
 work** stays pending until the reporting agent acknowledges the request.
 Live shows session progress when reported and keeps accepted handoffs in
 **Completed**. Handoffs do not edit the Markdown.
 See the [Live agent calls](../../../../../docs/backlog-canvas-live.md) for task reporting
 and completion evidence.
+
+## See what agents are working on
+
+Agents often work side by side, each in its own local copy of the repository
+(a Git worktree), so you can't see their changes yet. A 🚧 right after a task's
+checkbox says that someone is working on it:
+
+```markdown
+* [ ] 🚧 **SYNC004:** Retry failed uploads
+```
+
+An agent adds the mark in its own copy and saves the file. It needs no commit
+and no tool. The canvas looks for it in the same file in every local copy of the
+repository:
+
+- **Board** shows these tasks first in their milestone, including tasks that
+  only the agent's copy has. Point at 🚧 to see the copy's branch.
+- **Live** lists them, with the time each copy's file was last saved.
+- `backlog_read` tells agents which tasks are taken.
+
+Completing or skipping a task removes its mark. Otherwise it stays until someone
+removes it, so an old time in Live can mean a forgotten mark. Cloud sessions and
+other computers aren't covered.
+
+The `backlog` skill tells agents to do this. If your agents don't use the skill,
+add the rule to your backlog's instructions:
+
+```markdown
+- Put 🚧 right after the checkbox of the task you're working on, in your own copy of this file, and save it without committing it. Skip tasks that another local copy marks. Remove the mark when you finish or stop.
+```
 
 ## Edit with an agent
 
@@ -30,7 +65,7 @@ closed. An open canvas shows their changes within two seconds.
 
 | Tool | What it does |
 | --- | --- |
-| `backlog_read` | Returns the milestones, the tasks, and the `revision` that edits need. A long backlog comes back shortened: pass `milestone` or `id` to read part of it. `warnings` lists lines with a checkbox that can't be shown, such as a task without a valid ID. |
+| `backlog_read` | Returns the milestones, the tasks, and the `revision` that edits need. A long backlog comes back shortened: pass `milestone` or `id` to read part of it. `warnings` lists lines with a checkbox that can't be shown, such as a task without a valid ID. Tasks that someone is working on have `inProgress`, or are in `inProgressElsewhere` when another local copy marks them. |
 | `backlog_milestone` | `add`, `update`, `done`, or `delete` a milestone. |
 | `backlog_task` | `add`, `update`, `done`, `reopen`, `skip`, or `delete` a task. |
 
@@ -65,7 +100,8 @@ legend:
 `{id}`, `{title}`, and `{details}` stand for the parts that differ from line to
 line. This reads `## Milestone 3 - Faster start` as the current milestone, and
 `- [ ] 🧑 **APP-12** Pick a cache size. Ask the owner first.` as a task that
-waits for a person, titled "Pick a cache size".
+waits for a person, titled "Pick a cache size". The 🚧 for work in progress is
+the same in every format, before or after that mark.
 
 | Setting | Value |
 | --- | --- |

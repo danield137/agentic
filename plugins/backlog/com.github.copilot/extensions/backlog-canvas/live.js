@@ -14,6 +14,16 @@ function time(at) {
     return node;
 }
 
+// Shows a title's [Tags] in color and its `code` as code.
+function titleHeading(title) {
+    const [, tags = "", text] = title.match(/^(\[[^\]]+\]\s+)?(.*)$/s);
+    const parts = text.split("`");
+    const node = element("h3");
+    if (tags) node.append(element("span", tags, "live-tags"));
+    node.append(...(parts.length % 2 ? parts.map((part, index) => index % 2 ? element("code", part) : part) : [text]));
+    return node;
+}
+
 function detail(label, key, content) {
     const node = element("details", undefined, "live-detail");
     node.dataset.detail = key;
@@ -171,7 +181,7 @@ function artifactDetail(row, key, label, fetchArtifact) {
 
 function liveItem(row, rules, fetchArtifact, request) {
     const node = element("li", undefined, "live-task");
-    node.append(element("h3", row.title));
+    node.append(titleHeading(row.title));
     if (!row.completedAt) node.append(statusStrip(row, request));
     node.append(metadata(row));
     const extras = element("div", undefined, "live-extras");
@@ -231,6 +241,8 @@ function showLive(panel) {
     const completionLink = panel.querySelector("[data-completion-link]");
     const completedPanel = panel.querySelector("[data-live-completed]");
     const completedList = completedPanel && reportList(completedPanel.querySelector("[data-live-completed-rows]"), fetchLive, request);
+    const markedList = panel.querySelector("[data-live-marked]");
+    let markedStamp;
     let reading = false;
     let rulesStamp;
     let controlError;
@@ -271,6 +283,25 @@ function showLive(panel) {
         completedList.render(rows);
     }
 
+    // Tasks marked in the Markdown file itself, by agents that may not use the Live tool.
+    function renderMarked(rows) {
+        const stamp = JSON.stringify(rows);
+        if (stamp === markedStamp) return;
+        markedStamp = stamp;
+        markedList.replaceChildren(...rows.map(({ id, title, copy, savedAt }) => {
+            const node = element("li", undefined, "live-task");
+            const line = element("div", undefined, "live-meta");
+            line.append(element("code", id), element("span", copy ? `\u{1F6A7} In progress in ${copy}` : "\u{1F6A7} In progress"));
+            if (savedAt) {
+                const saved = element("span", "File saved ");
+                saved.append(time(new Date(savedAt).toISOString()));
+                line.append(saved);
+            }
+            node.append(titleHeading(title), line);
+            return node;
+        }));
+    }
+
     function render(snapshot) {
         const rows = active ? snapshot.active : snapshot.completed;
         if (active) {
@@ -284,8 +315,9 @@ function showLive(panel) {
             panel.hidden = !rows.length;
         }
         list.render(rows, snapshot.rules, active ? rulesStamp : "");
+        if (markedList) renderMarked(snapshot.marked);
         if (completedPanel) renderCompleted(snapshot.completed);
-        const message = controlError ?? (!rows.length && active ? "No active reports for this backlog." : "");
+        const message = controlError ?? (!rows.length && active && !snapshot.marked.length ? "Nothing is in progress in this backlog." : "");
         if (feedback.textContent !== message) feedback.textContent = message;
     }
 
@@ -296,6 +328,8 @@ function showLive(panel) {
             render(await fetchLive());
         } catch (error) {
             list.clear();
+            markedList?.replaceChildren();
+            markedStamp = undefined;
             if (completionLink) completionLink.hidden = true;
             if (completedPanel) {
                 completedList.clear();

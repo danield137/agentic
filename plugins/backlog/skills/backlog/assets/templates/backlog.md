@@ -8,6 +8,7 @@ Design docs carry why. This backlog carries what/when. Current-status docs carry
 ## Mandatory instructions
 
 - Follow the Quality gate below.
+- Put 🚧 right after the checkbox of the task you're working on, in your own copy of this file, and save it without committing it. Skip tasks that another local copy marks. Remove the mark when you finish or stop.
 - {Concise completion-affecting instruction or mandatory authoritative link. Include reference status, ordering, validation, review, compatibility, rollout, or environment constraints when relevant. Write "None beyond the Quality gate" when none applies.}
 
 ## Task areas

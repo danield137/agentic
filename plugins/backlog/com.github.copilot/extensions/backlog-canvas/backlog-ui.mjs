@@ -59,7 +59,7 @@ function assertLocation(file, StaleError) {
 export function mountBacklogUi(ui, basePath, file, isCurrent) {
     const { MarkdownBacklogError } = ui;
     assertLocation(file, MarkdownBacklogError);
-    const backlog = ui.createMarkdownBacklog(file.path, { root: file.root });
+    const backlog = ui.createMarkdownBacklog(file.path, { root: file.root, readOtherCopies: true });
     backlog.read();
     const mount = { basePath, name: file.name, path: file.path, root: file.root };
     function assertSelected() {
@@ -91,6 +91,14 @@ const legendInFrontMatter = /^\uFEFF?---[ \t]*[\r\n](?:(?!---).*[\r\n])*?legend:
 
 export function hasLegend(source) {
     return legendInFrontMatter.test(source);
+}
+
+// Returns the tasks that this file or another local copy of the repository marks as in progress.
+export function readMarkedWork(mount) {
+    const { milestones, inProgressElsewhere } = mount.read();
+    const here = milestones.flatMap(({ tasks }) => tasks).filter(({ inProgress }) => inProgress);
+    return [...here.map((task) => ({ task })), ...inProgressElsewhere]
+        .map(({ copy, savedAt, task: { id, title } }) => ({ id, title, copy, savedAt }));
 }
 
 // Returns milestones in the shape that Live's own parser gives them.

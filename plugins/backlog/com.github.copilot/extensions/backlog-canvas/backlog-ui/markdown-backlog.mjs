@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
-import { realpathSync, statSync, lstatSync, openSync, constants, fstatSync, closeSync, accessSync, mkdtempSync, renameSync, rmSync, rmdirSync, readSync, writeFileSync, chmodSync, fsyncSync } from "node:fs";
-import { isAbsolute, extname, basename, join, dirname, relative, sep, resolve } from "node:path";
+import { openSync, constants, fstatSync, closeSync, readSync, existsSync, statSync, readdirSync, readFileSync, realpathSync, lstatSync, accessSync, mkdtempSync, renameSync, rmSync, rmdirSync, writeFileSync, chmodSync, fsyncSync } from "node:fs";
+import { dirname, join, resolve, relative, basename, isAbsolute, extname, sep } from "node:path";
 var util;
 (function(util2) {
   util2.assertEqual = (_) => {
@@ -10399,6 +10399,7 @@ class MarkdownBacklogError extends Error {
     this.status = status;
   }
 }
+const IN_PROGRESS = "🚧";
 const SETTINGS = ["milestone", "task", "needs-person", "current", "next"];
 const MILESTONE_PATTERN = /^(#{1,6}) ((?:[^{}]*\{id\})?[^{}]*)\{title\}$/;
 const TASK_PATTERN = /^[-*+] \[ \] ([^{}]*\{id\}[^{}]*)\{title\}( \{details\})?$/;
@@ -10456,11 +10457,13 @@ function readLegend(frontMatter) {
   const milestone2 = MILESTONE_PATTERN.exec(settings.get("milestone") ?? "") ?? refuse$1('milestone must look like "## {id} - {title}". {id} is optional.');
   const task2 = TASK_PATTERN.exec(settings.get("task") ?? "") ?? refuse$1('task must look like "- [ ] **{id}** {title} {details}". {details} is optional.');
   const person = settings.get("needs-person");
-  const mark = person ? String.raw`(?:(${literal(person)})\s+)?` : "()";
+  const optional = (mark) => mark ? String.raw`(?:(${literal(mark)})\s+)?` : "()";
+  const work = optional(person?.includes(IN_PROGRESS) ? void 0 : IN_PROGRESS);
+  const marks = work + optional(person) + work;
   return {
     milestone: new RegExp(`^${withId(milestone2[2], ".+?")}(.+)$`),
     depth: milestone2[1].length,
-    task: new RegExp(String.raw`^[-*+]\s+\[([ xX-])\]\s+${mark}${withId(task2[1], String.raw`[^\s*]+`)}(\S(?:.*\S)?)\s*$`),
+    task: new RegExp(String.raw`^[-*+]\s+\[([ xX-])\]\s+${marks}${withId(task2[1], String.raw`[^\s*]+`)}(\S(?:.*\S)?)\s*$`),
     details: task2[2] !== void 0,
     current: settings.get("current"),
     next: settings.get("next")
@@ -10469,7 +10472,7 @@ function readLegend(frontMatter) {
 const AREA = "[A-Z]+(?:_[A-Z]+)*";
 const TASK_ID = `${AREA}[0-9]{3}`;
 const MILESTONE = /^[-*+][ \t]+\((current|next|future|done)\)[ \t]+\[([ xX-])\][ \t]+\*\*(M\d+):\*\*[ \t]+(.+?)\s*$/;
-const TASK = new RegExp(String.raw`^[-*+][ \t]+\[([ xX-])\][ \t]+\*\*(${TASK_ID}):\*\*[ \t]+(.+?)\s*$`);
+const TASK = new RegExp(String.raw`^[-*+][ \t]+\[([ xX-])\][ \t]+(?:(${IN_PROGRESS})[ \t]+)?\*\*(${TASK_ID}):\*\*[ \t]+(.+?)\s*$`);
 const TASK_FIELD = /^([-*+] +(Note|Depends on|ADR): +)(.+?)\s*$/;
 const AREA_HEADER = /^\|\s*Area\s*\|\s*Covers\s*\|\s*$/i;
 const AREA_DIVIDER = /^\|\s*:?-+:?\s*\|\s*:?-+:?\s*\|\s*$/;
@@ -10615,17 +10618,23 @@ function readTaskFields(text2, item) {
     canMove
   };
 }
+function withMark(text2, entry) {
+  if (entry.task.checkbox === " ") entry.task.inProgress = true;
+  const start = text2.indexOf(IN_PROGRESS, entry.source.checkbox);
+  return { ...entry, mark: { start, end: start + /^\S+\s+/.exec(text2.slice(start))[0].length } };
+}
 function parseTask(text2, item) {
   const parsed = parseLine(text2, item, TASK);
   if (!parsed) return null;
-  const [checkbox, id2, title] = parsed.fields;
+  const [checkbox, mark, id2, title] = parsed.fields;
   const { fields, fieldValues, canMove } = readTaskFields(text2, item);
   const start = lineStart(text2, item.position.start.offset);
   const end = afterLine(text2, item.position.end.offset, true);
   if (end !== null && text2.slice(start, item.position.start.offset) === "  " && parsed.paragraph.position?.start.line === parsed.paragraph.position?.end.line && canMove) {
     parsed.source.block = { start, end };
   }
-  return { task: { id: id2, title, checkbox: checkboxState(checkbox), fields }, source: parsed.source, fieldValues };
+  const entry = { task: { id: id2, title, checkbox: checkboxState(checkbox), fields }, source: parsed.source, fieldValues };
+  return mark ? withMark(text2, entry) : entry;
 }
 function parseMilestone(text2, item, archive) {
   const parsed = parseLine(text2, item, MILESTONE);
@@ -10719,7 +10728,7 @@ function readDetails(text2, item, start) {
 function parseLegendTask(text2, item, legend) {
   const parsed = parseLine(text2, item, legend.task);
   if (!parsed) return null;
-  const { source, source: { title: range }, paragraph, fields: [checkbox, person, id2] } = parsed;
+  const { source, source: { title: range }, paragraph, fields: [checkbox, before, person, after, id2] } = parsed;
   const toParagraphEnd = text2.slice(0, paragraph.position.end.offset).trimEnd();
   range.end = legend.details ? titleEnd(toParagraphEnd, paragraph, range.start) : toParagraphEnd.length;
   const title = text2.slice(range.start, range.end).split(/\r\n|\r|\n/).map((line) => line.trim()).join(" ");
@@ -10731,7 +10740,8 @@ function parseLegendTask(text2, item, legend) {
     fields: details ? { notes: [details], dependsOn: [], adrs: [] } : void 0
   };
   if (person) task2.needsPerson = true;
-  return { task: task2, source, fieldValues: [] };
+  const entry = { task: task2, source, fieldValues: [] };
+  return before || after ? withMark(text2, entry) : entry;
 }
 function readLegendTasks(text2, blocks, legend, tasks, missed) {
   for (const block of blocks) {
@@ -11132,9 +11142,9 @@ function checkDependencies(backlog, ids, self) {
   }
   return ids;
 }
-function nextTaskId(backlog, area) {
+function nextTaskId(backlog, area, idsElsewhere) {
   let highest = 0;
-  for (const { id: id2 } of allTasks(backlog)) {
+  for (const id2 of [...allTasks(backlog).map((task2) => task2.id), ...idsElsewhere]) {
     if (id2.slice(0, -3) === area) highest = Math.max(highest, Number(id2.slice(-3)));
   }
   if (highest >= 999) refuse(`${area} has no task numbers left.`);
@@ -11168,14 +11178,14 @@ function checkTaskBlock(parsed, id2, block) {
   if (!range || parsed.text.slice(range.start, range.end) !== block) refuse(CHANGED_STRUCTURE);
   return parsed;
 }
-function addTask(backlog, edit) {
+function addTask(backlog, edit, idsElsewhere) {
   const owner = findMilestone(backlog, edit.milestone);
   if (owner.tasksStart === null) refuse(PLAIN_LIST);
   const title = checkLine(edit.title, "title");
   const note = edit.note === void 0 ? void 0 : checkLine(edit.note, "note");
   const dependsOn2 = checkDependencies(backlog, edit.dependsOn ?? []);
   const area = areaRow(backlog, edit.area, edit.covers);
-  const id2 = nextTaskId(backlog, edit.area);
+  const id2 = nextTaskId(backlog, edit.area, idsElsewhere);
   const { text: text2 } = backlog;
   const offset = requireLineStart(text2, owner.tasks.length ? blockOf(owner.tasks.at(-1)).end : owner.tasksStart);
   const eol = lineEnding(text2, offset);
@@ -11284,7 +11294,9 @@ function setCheckbox(backlog, id2, checkbox) {
   if (owner.milestone.checkbox !== " ") refuse("Tasks can only be completed, reopened, or skipped in open milestones.");
   if (entry.task.checkbox === checkbox) return unchanged(backlog, id2);
   const offset = entry.source.checkbox;
-  return { text: applySplices(backlog.text, [{ start: offset, end: offset + 1, value: checkbox }]), id: id2 };
+  const splices = [{ start: offset, end: offset + 1, value: checkbox }];
+  if (entry.mark) splices.push({ ...entry.mark, value: "" });
+  return { text: applySplices(backlog.text, splices), id: id2 };
 }
 function deleteTask(backlog, id2) {
   const { owner, entry } = findTask(backlog, id2);
@@ -11310,10 +11322,10 @@ function editMilestone(backlog, edit) {
       return deleteMilestone(backlog, edit.id);
   }
 }
-function editTask(backlog, edit) {
+function editTask(backlog, edit, idsElsewhere) {
   switch (edit.op) {
     case "add":
-      return addTask(backlog, edit);
+      return addTask(backlog, edit, idsElsewhere());
     case "update":
       return updateTask(backlog, edit);
     case "done":
@@ -11330,62 +11342,12 @@ function changesOnlyCheckboxOrTitle(edit) {
   if (edit.kind === "milestone" || edit.op === "add" || edit.op === "delete") return false;
   return edit.op !== "update" || changesOnlyTitle(edit);
 }
-function editBacklogSource(backlog, edit) {
+function editBacklogSource(backlog, edit, idsElsewhere) {
   if (backlog.hasLegend && !changesOnlyCheckboxOrTitle(edit)) refuse(LEGEND_LIMIT);
-  return edit.kind === "milestone" ? editMilestone(backlog, edit) : editTask(backlog, edit);
+  return edit.kind === "milestone" ? editMilestone(backlog, edit) : editTask(backlog, edit, idsElsewhere);
 }
-const MARKDOWN_ENDPOINT = "/__polr/markdown";
-const MARKDOWN_ADR_ENDPOINT = `${MARKDOWN_ENDPOINT}/adr`;
-const MARKDOWN_REQUEST_HEADER = "x-polr-markdown";
 const MAX_FILE_BYTES = 4 * 1024 * 1024;
-const MAX_REQUEST_BYTES = 16 * 1024;
-const revisionPattern = /^[0-9a-f]{64}$/;
-const id = stringType().min(1).max(200);
-const text = stringType().max(8e3);
-const phase = enumType(["current", "next", "future"]);
-const dependsOn = arrayType(stringType().regex(new RegExp(`^${TASK_ID}$`))).max(100);
-const milestone = (op) => ({ kind: literalType("milestone"), op: literalType(op) });
-const task = (op) => ({ kind: literalType("task"), op: literalType(op) });
-const editSchemas = new Map([
-  ["milestone:add", objectType({ ...milestone("add"), phase, title: text }).strict()],
-  ["milestone:update", objectType({ ...milestone("update"), id, title: text.optional(), phase: phase.optional() }).strict()],
-  ["milestone:done", objectType({ ...milestone("done"), id }).strict()],
-  ["milestone:delete", objectType({ ...milestone("delete"), id }).strict()],
-  ["task:add", objectType({
-    ...task("add"),
-    milestone: id,
-    area: stringType().regex(new RegExp(`^${AREA}$`)).max(100),
-    title: text,
-    note: text.optional(),
-    dependsOn: dependsOn.optional(),
-    covers: text.optional()
-  }).strict()],
-  ["task:update", objectType({
-    ...task("update"),
-    id,
-    title: text.optional(),
-    note: text.nullable().optional(),
-    dependsOn: dependsOn.optional(),
-    milestone: id.optional(),
-    after: id.nullable().optional()
-  }).strict()],
-  ...["done", "reopen", "skip", "delete"].map((op) => [`task:${op}`, objectType({ ...task(op), id }).strict()])
-]);
-const requestSchema = objectType({ revision: stringType(), edit: unknownType() }).strict();
 const decoder = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
-function parseEdit(revision, intent) {
-  if (typeof revision !== "string" || !revisionPattern.test(revision)) {
-    throw new MarkdownBacklogError(422, "Invalid Markdown edit: send the revision from the last read or edit.");
-  }
-  const { kind, op } = intent !== null && typeof intent === "object" ? intent : {};
-  const schema = editSchemas.get(`${String(kind)}:${String(op)}`);
-  if (!schema) throw new MarkdownBacklogError(422, "Invalid Markdown edit: use a milestone or task operation.");
-  const result = schema.safeParse(intent);
-  if (result.success) return result.data;
-  const [issue] = result.error.issues;
-  const field = issue.path.length ? `${issue.path.join(".")}: ` : "";
-  throw new MarkdownBacklogError(422, `Invalid Markdown edit: ${field}${issue.message}`);
-}
 function staleFile() {
   return new MarkdownBacklogError(409, "The backlog changed on disk. Reload the file before editing.");
 }
@@ -11426,6 +11388,128 @@ function decodeFile(bytes, subject = "backlog") {
   } catch {
     throw new MarkdownBacklogError(422, `The ${subject} must be encoded as UTF-8.`);
   }
+}
+const MARKED = new RegExp(String.raw`^[ \t>]*[-*+][ \t]+\[ \]\s.*${IN_PROGRESS}`, "m");
+const COMMENT_LINES = /^[ \t>]*<!--(?:(?!<!--|-->)[^])*-->/gm;
+const CODE_START = /^[\s>]*(?:(?:[-*+]|\d+[.)])\s+)*(`{3,}(?!.*`)|~{3,})/;
+const CODE_END = /^[\s>]*(`{3,}|~{3,})\s*$/;
+const readText = (path) => readFileSync(path, "utf8").trim();
+function ifReadable(read) {
+  try {
+    return read();
+  } catch (error) {
+    if (error instanceof MarkdownBacklogError || error instanceof Error && "code" in error) return [];
+    throw error;
+  }
+}
+function otherGitFolders(checkout) {
+  const entry = join(checkout, ".git");
+  const own2 = statSync(entry).isDirectory() ? entry : resolve(checkout, readText(entry).replace(/^gitdir: /, ""));
+  const shared = join(own2, "commondir");
+  const common = existsSync(shared) ? resolve(own2, readText(shared)) : own2;
+  const added = join(common, "worktrees");
+  return [common, ...existsSync(added) ? readdirSync(added).map((name) => join(added, name)) : []].filter((git) => git !== own2);
+}
+function checkoutOf(git) {
+  const location = join(git, "gitdir");
+  return dirname(existsSync(location) ? resolve(git, readText(location)) : git);
+}
+function onlyMarkedTasks(source, legend) {
+  const own2 = readFrontMatter(source);
+  const head = own2 || legend;
+  let fence;
+  let indent;
+  return head + source.slice(own2.length).replace(COMMENT_LINES, "").split(/\r\n|\r|\n/).flatMap((line) => {
+    const isCode = fence !== void 0;
+    const marker = (isCode ? CODE_END : CODE_START).exec(line)?.[1];
+    if (marker && (!fence || marker.startsWith(fence))) fence = isCode ? void 0 : marker;
+    if (!isCode && (/^#{1,6}\s/.test(line) || MILESTONE.test(line))) {
+      indent = void 0;
+      return line;
+    }
+    const item = isCode ? null : /^([\s>]*)(?:[-*+]|\d+[.)])\s/.exec(line);
+    if (item && (indent === void 0 || item[1].length <= indent)) indent = MARKED.test(line) ? item[1].length : void 0;
+    if (indent === void 0) return [];
+    return head ? line.slice(Math.min(indent, line.search(/[^\s>]|$/))) : line;
+  }).join("\n");
+}
+function readWork(path, legend) {
+  const { bytes } = readFile(path);
+  if (!bytes.includes(IN_PROGRESS)) return [];
+  return ifReadable(() => {
+    const source = decodeFile(bytes);
+    if (!MARKED.test(source)) return [];
+    return parseBacklog(onlyMarkedTasks(source, legend)).milestones.flatMap(({ milestone: { id: id2, title, tasks } }) => tasks.filter((task2) => task2.inProgress).map((task2) => ({ milestone: { id: id2, title }, task: task2 })));
+  });
+}
+function createOtherCopiesReader(file) {
+  let checkout = dirname(file);
+  while (!existsSync(join(checkout, ".git")) && dirname(checkout) !== checkout) checkout = dirname(checkout);
+  if (!existsSync(join(checkout, ".git"))) return () => [];
+  const known = /* @__PURE__ */ new Map();
+  function workIn(git, legend) {
+    const other = checkoutOf(git);
+    const path = join(other, relative(checkout, file));
+    const { mtimeMs, size } = statSync(path);
+    const stamp = `${mtimeMs}:${size}:${legend}`;
+    const last = known.get(path);
+    const work = last?.stamp === stamp ? last.work : readWork(path, legend);
+    known.set(path, { stamp, work });
+    if (!work.length) return [];
+    const copy = /^ref: refs\/heads\/(?!\.invalid$)(.+)$/.exec(readText(join(git, "HEAD")))?.[1] ?? basename(other);
+    return work.map((item) => ({ copy, savedAt: mtimeMs, ...item }));
+  }
+  return ({ hasLegend, head }) => ifReadable(() => otherGitFolders(checkout)).flatMap((git) => ifReadable(() => workIn(git, hasLegend ? head : "")));
+}
+const MARKDOWN_ENDPOINT = "/__polr/markdown";
+const MARKDOWN_ADR_ENDPOINT = `${MARKDOWN_ENDPOINT}/adr`;
+const MARKDOWN_REQUEST_HEADER = "x-polr-markdown";
+const MAX_REQUEST_BYTES = 16 * 1024;
+const revisionPattern = /^[0-9a-f]{64}$/;
+const id = stringType().min(1).max(200);
+const text = stringType().max(8e3);
+const phase = enumType(["current", "next", "future"]);
+const dependsOn = arrayType(stringType().regex(new RegExp(`^${TASK_ID}$`))).max(100);
+const milestone = (op) => ({ kind: literalType("milestone"), op: literalType(op) });
+const task = (op) => ({ kind: literalType("task"), op: literalType(op) });
+const editSchemas = new Map([
+  ["milestone:add", objectType({ ...milestone("add"), phase, title: text }).strict()],
+  ["milestone:update", objectType({ ...milestone("update"), id, title: text.optional(), phase: phase.optional() }).strict()],
+  ["milestone:done", objectType({ ...milestone("done"), id }).strict()],
+  ["milestone:delete", objectType({ ...milestone("delete"), id }).strict()],
+  ["task:add", objectType({
+    ...task("add"),
+    milestone: id,
+    area: stringType().regex(new RegExp(`^${AREA}$`)).max(100),
+    title: text,
+    note: text.optional(),
+    dependsOn: dependsOn.optional(),
+    covers: text.optional()
+  }).strict()],
+  ["task:update", objectType({
+    ...task("update"),
+    id,
+    title: text.optional(),
+    note: text.nullable().optional(),
+    dependsOn: dependsOn.optional(),
+    milestone: id.optional(),
+    after: id.nullable().optional()
+  }).strict()],
+  ...["done", "reopen", "skip", "delete"].map((op) => [`task:${op}`, objectType({ ...task(op), id }).strict()])
+]);
+const requestSchema = objectType({ revision: stringType(), edit: unknownType() }).strict();
+function parseEdit(revision, intent) {
+  if (typeof revision !== "string" || !revisionPattern.test(revision)) {
+    throw new MarkdownBacklogError(422, "Invalid Markdown edit: send the revision from the last read or edit.");
+  }
+  const { kind, op } = intent !== null && typeof intent === "object" ? intent : {};
+  const schema = editSchemas.get(`${String(kind)}:${String(op)}`);
+  if (!schema) throw new MarkdownBacklogError(422, "Invalid Markdown edit: use a milestone or task operation.");
+  const result = schema.safeParse(intent);
+  if (result.success) return result.data;
+  const [issue] = result.error.issues;
+  const field = issue.path.length ? `${issue.path.join(".")}: ` : "";
+  throw new MarkdownBacklogError(422, `Invalid Markdown edit: ${field}${issue.message}`);
 }
 function writeCandidate(path, bytes, mode) {
   const fd = openSync(path, "wx", 384);
@@ -11501,7 +11585,7 @@ function readAdrFile(root, parent, link) {
 function selectedDirectory(path, original) {
   return realpathSync(path) === path && sameFile(statSync(path, { bigint: true }), original);
 }
-function createMarkdownBacklog(absoluteFilePath, { root = dirname(absoluteFilePath) } = {}) {
+function createMarkdownBacklog(absoluteFilePath, { root = dirname(absoluteFilePath), readOtherCopies = false } = {}) {
   if (!isAbsolute(absoluteFilePath) || extname(absoluteFilePath).toLowerCase() !== ".md") {
     throw new MarkdownBacklogError(422, "Select one absolute path to a .md file.");
   }
@@ -11514,6 +11598,7 @@ function createMarkdownBacklog(absoluteFilePath, { root = dirname(absoluteFilePa
   if (!selectedRoot.isDirectory()) throw new MarkdownBacklogError(422, "The Markdown root must be a directory.");
   const path = join(parent, fileName);
   pathInside(authorizedRoot, path);
+  const findWorkElsewhere = readOtherCopies ? createOtherCopiesReader(path) : () => [];
   let lastParse;
   function readSelected() {
     if (!selectedDirectory(parent, selectedParent)) throw staleFile();
@@ -11526,9 +11611,14 @@ function createMarkdownBacklog(absoluteFilePath, { root = dirname(absoluteFilePa
     return backlog;
   }
   function snapshot(file, backlog = parseSelected(file)) {
+    const finished = new Set(backlog.milestones.flatMap(({ milestone: milestone2 }) => milestone2.tasks).filter((task2) => task2.checkbox !== " ").map((task2) => task2.id));
+    const inProgressElsewhere = structuredClone(findWorkElsewhere(backlog).filter(({ task: task2 }) => !finished.has(task2.id)));
+    const version = inProgressElsewhere.length ? createHash("sha256").update(file.revision).update(JSON.stringify(inProgressElsewhere)).digest("hex") : file.revision;
     return {
       fileName,
       revision: file.revision,
+      version,
+      inProgressElsewhere,
       modifiedAt: Number(file.stat.mtimeMs),
       intro: backlog.intro,
       source: backlog.head + backlog.text,
@@ -11557,7 +11647,7 @@ function createMarkdownBacklog(absoluteFilePath, { root = dirname(absoluteFilePa
     const file = readSelected();
     if (file.revision !== revision) throw staleFile();
     const backlog = parseSelected(file);
-    const { text: text2, parsed, id: id2 } = editBacklogSource(backlog, command);
+    const { text: text2, parsed, id: id2 } = editBacklogSource(backlog, command, () => findWorkElsewhere(backlog).map(({ task: task2 }) => task2.id));
     if (text2 === backlog.text) return { ...snapshot(file, backlog), id: id2 };
     const updated = backlog.head + text2;
     const bytes = Buffer.from(updated, "utf8");
@@ -11604,7 +11694,7 @@ function sendJson(response, status, body, headers = {}) {
   response.end(JSON.stringify(body));
 }
 function sendSnapshot(request, response, snapshot) {
-  const etag = `"${snapshot.revision}"`;
+  const etag = `"${snapshot.version}"`;
   if (request.headers["if-none-match"] !== etag) return sendJson(response, 200, snapshot, { ETag: etag });
   response.writeHead(304, { ...noStore, ETag: etag });
   response.end();

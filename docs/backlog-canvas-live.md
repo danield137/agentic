@@ -1,6 +1,9 @@
 # Report work to Backlog Live
 
-Live shows actual agent reports for a selected local Markdown backlog. Use
+Live shows actual agent reports for a selected local Markdown backlog, below the
+tasks marked 🚧 in
+[any local copy of the repository](../plugins/backlog/com.github.copilot/extensions/backlog-canvas/README.md#see-what-agents-are-working-on).
+A mark needs no calls; this page is about reports. Use
 stable task IDs from that file. No separate setup, credentials, or
 Markdown changes are needed. A backlog in
 [another format](../plugins/backlog/com.github.copilot/extensions/backlog-canvas/README.md#open-a-backlog-in-another-format)

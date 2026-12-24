@@ -1,6 +1,6 @@
 import { adrPath, backlogTasks, parseBacklog } from "./backlog.mjs";
 
-export const canvasVersion = "0.1.0+20261223.1151";
+export const canvasVersion = "0.1.0+20261224.0025";
 const phaseNames = { current: "Current", next: "Next", future: "Future", done: "Past milestone" };
 const statusNames = { planned: "Planned", done: "Done", skipped: "Skipped" };
 const entities = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
@@ -198,12 +198,13 @@ function renderLive(liveUrl, completionUrl, live, progressUrl) {
     return `<section class="live-panel" aria-label="Live work" data-live-url="${escape(liveUrl)}" data-live-mode="active">
         ${progress}
         <h2>Live work</h2>
-        <p class="count">Active and paused reports for this backlog.</p>
+        <p class="count">Tasks marked &#x1F6A7; in any local copy of this repository, and reports from agents.</p>
         <details class="live-rules" data-live-rules hidden><summary>Backlog rules</summary><ul></ul></details>
         ${completionUrl
         ? `<a data-completion-link href="${completionUrl}#completion-reports" hidden>Completion reports in Backlog details</a>`
         : ""}
         <p data-live-feedback role="status">Loading Live work...</p>
+        <ul class="live-rows" data-live-marked></ul>
         <ul class="live-rows" data-live-rows></ul>
         ${completion}
     </section>`;

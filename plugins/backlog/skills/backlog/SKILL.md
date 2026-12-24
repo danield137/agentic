@@ -38,6 +38,7 @@ An item or milestone is complete only when evidence exists for every required st
 - Task IDs are stable. An ID never changes when its task moves between milestones, and numbers are never reused. A new task takes the next free number in its area.
 - In notes and other docs, refer to a task by its ID in backticks, such as `SYNC001`.
 - Every milestone and task starts with a checkbox: `[ ]` planned, `[x]` done, `[-]` skipped/not happening.
+- While someone works on a task, a 🚧 follows its checkbox: `  * [ ] 🚧 **SYNC002:** Resolve conflicting edits`. See [Work on a task](#4-work-on-a-task).
 - Milestone line shape: `* (current) [ ] **M1:** Stabilize the core workflow`.
 - Task line shape: `  * [ ] **REMINDERS001:** Finalize the completion criteria`.
 - Bold only the milestone/task ID, not the full text.
@@ -123,7 +124,17 @@ For each item:
 
 Smell test: if a line reads like "how to implement this", move it to a design doc or omit it.
 
-### 4. Review
+### 4. Work on a task
+
+Several agents can work from one backlog at the same time, each in its own local copy of the repository (a Git worktree). They can't see each other's changes until those are merged, so a mark in the file shows what's taken:
+
+1. Pick a task that nobody works on. `backlog_read` shows taken tasks as `inProgress`, or in `inProgressElsewhere` when another local copy marks them. Without that tool, look for 🚧 in this file and in the same file of each folder that `git worktree list` shows.
+2. Before you start, put 🚧 right after the task's checkbox in your own copy, and save the file: `  * [ ] 🚧 **SYNC002:** Resolve conflicting edits`. Don't commit the mark, and don't edit another copy.
+3. Remove the mark when you finish, stop, or hand the task over. Finishing or skipping a task with `backlog_task` removes it for you.
+
+When you give a task to another agent or session, tell it to do the same in its own copy.
+
+### 5. Review
 
 Before finalizing:
 
@@ -139,6 +150,7 @@ Before finalizing:
 - There are no more than 3-4 milestones.
 - Milestones are top-level checkbox bullets, not prose-heavy sections.
 - Every task begins with `[ ]`, `[x]`, or `[-]`.
+- A 🚧 follows only the checkbox of a task that someone is working on now.
 - Task lines are one-line checkboxes.
 - Bold applies only to IDs (`**M1:**`, `**REMINDERS001:**`), not the full text.
 - Each task has at most one note.
@@ -176,6 +188,8 @@ legend:
 After adding a legend, call `backlog_read` and check that the counts match the file and `warnings` is empty. When the work moves on to another milestone, update `current` and `next`.
 
 With a legend, the tools change only a task's checkbox and title. Edit the file for anything else.
+
+The 🚧 for [work in progress](#4-work-on-a-task) is the same in these files: `- [ ] 🚧 **APP-12** Pick a cache size.` It isn't a setting. If the file's own instructions don't mention it, suggest adding the rule from `assets/templates/backlog.md` to them.
 
 ## Resources
 
