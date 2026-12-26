@@ -10,5 +10,10 @@
     "planning",
     "markdown",
     "canvas"
-  ]
+  ],
+  "extensions": {
+    "com.github.copilot": {
+      "logo": "logo.png"
+    }
+  }
 }

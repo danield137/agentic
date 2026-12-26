@@ -157,3 +157,17 @@ still governs reports. See the
 [Agent Plugins 1.0 specification](https://github.com/agentplugins/agent-plugins-spec/blob/main/spec/1.0.0.md)
 and the Copilot CLI
 [plugin reference](https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-plugin-reference).
+
+Update, 2026-12-25: the consequence "the canvas shows its own icon in the app"
+did not hold. In the Copilot app 1.8.0, a canvas tab shows the logo of the
+plugin that owns the canvas. The runtime accepts the canvas's `icon` and reports
+it to the app, but the app doesn't show it on the tab. In a trial, a canvas without an
+icon showed its plugin's logo, and a canvas with only its own icon, like
+Backlog, showed none. So the plugin root now has `logo.png`, a copy of
+`icon.png`, named in `plugin.json` as `extensions["com.github.copilot"].logo`.
+Agent Plugins 1.0 allows no extra top-level fields and keeps data for one client
+under `extensions`. The CLI's plugin reference doesn't list `logo`, but GitHub's
+[awesome-copilot plugins](https://github.com/github/awesome-copilot/blob/main/plugins/draw/plugin.json)
+use it. The canvas keeps `icon: "icon.png"` and the runtime's rules for it. The
+icon test also checks that the logo is a PNG inside the plugin folder, and
+before release, check for the logo on the Backlog canvas tab.

@@ -760,13 +760,20 @@ test("the marketplace lists the plugin folder, and its manifest matches the entr
     assert.match(await readFile(new URL("skills/backlog/SKILL.md", pluginRoot), "utf8"), /^---\nname: backlog\n/);
 });
 
-test("the canvas icon is a PNG inside the canvas folder", async (t) => {
+test("the canvas icon and the plugin logo are PNGs inside their folders", async (t) => {
+    const png = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
     const { open } = await setup(t, { shipped: true });
     const { canvas } = await open("icon");
     const icon = new URL(canvas.icon, shippedEntry);
     assert.ok(icon.href.startsWith(new URL(".", shippedEntry).href), "The runtime rejects an icon outside the extension folder.");
     assert.match(canvas.icon, /\.png$/);
-    assert.deepEqual([...(await readFile(icon)).subarray(0, 8)], [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+    assert.deepEqual([...(await readFile(icon)).subarray(0, 8)], png);
+    const manifest = JSON.parse(await readFile(new URL("plugin.json", pluginRoot), "utf8"));
+    const logoPath = manifest.extensions?.["com.github.copilot"]?.logo;
+    assert.ok(logoPath, "The app shows the plugin's logo on the canvas tab, not the canvas icon.");
+    const logo = new URL(logoPath, pluginRoot);
+    assert.ok(logo.href.startsWith(pluginRoot.href), "The logo must stay inside the plugin folder.");
+    assert.deepEqual([...(await readFile(logo)).subarray(0, 8)], png);
 });
 
 test("every canvas file is below the repo-folder install size limit", async () => {

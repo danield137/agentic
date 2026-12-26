@@ -161,6 +161,11 @@ transparent background. Render it again after changing the SVG; the runtime
 accepts only a PNG inside this folder. It shows `list-tree` from Lucide, the icon
 of the List tab.
 
+The app shows the plugin's logo on the canvas tab, not this icon.
+[`plugin.json`](../../../plugin.json) sets the logo to
+[`logo.png`](../../../logo.png), a copy of `icon.png` at the plugin root, so
+copy `icon.png` there each time you render it.
+
 ## License
 
 The provider and backlog UI are [MIT licensed](LICENSE). Bundled dependencies
