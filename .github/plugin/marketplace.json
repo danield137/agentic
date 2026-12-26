@@ -10,7 +10,7 @@
     {
       "name": "backlog",
       "source": "./plugins/backlog",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "description": "A skill that plans work in lean Markdown backlogs, and a canvas that opens them in List, Board, Docs, and Live views."
     }
   ]
